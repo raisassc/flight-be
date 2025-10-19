@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: flight-be
+
+  mvc:
+    hiddenmethod:
+      filter:
+        enabled: true
+
+  datasource:
+    url: jdbc:postgresql://localhost:35001/flight-dev
+    username: flight-dev
+    password: CLI-825.2025X
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
