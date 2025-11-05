@@ -10,6 +10,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,18 +27,21 @@ import lombok.NoArgsConstructor;
 public class BookingPassenger {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID) // atau AUTO
-    private UUID id;
-
     @ManyToOne
-    @JoinColumn(name = "booking_id")
+    @JoinColumn(name = "booking_id", referencedColumnName = "id")
     private Booking booking;
 
+    @Id
     @ManyToOne
-    @JoinColumn(name = "passenger_id")
+    @JoinColumn(name = "passenger_id", referencedColumnName = "id")
     private Passenger passenger;
 
     @Column
     private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate(){
+        this.createdAt= LocalDateTime.now();
+    }
     
 }

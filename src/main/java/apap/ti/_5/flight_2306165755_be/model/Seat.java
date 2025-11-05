@@ -7,6 +7,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 
@@ -15,11 +17,17 @@ import java.util.UUID;
 
 import org.hibernate.annotations.ManyToAny;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data
+@EqualsAndHashCode(exclude = {"classFlight"})
+@ToString(exclude = {"classFlight"})
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder(toBuilder=true)
@@ -28,13 +36,17 @@ import lombok.NoArgsConstructor;
 public class Seat {
     @Id
     @GeneratedValue
-    private int id;
+    @Column(name = "id")
+    private Integer id;
 
-    @Column(name="id_classFlight")
-    private int classFlightId;
+    @JsonIgnore
+    @ManyToOne
+    @JoinColumn(name="class_flight_id", referencedColumnName = "id")
+    private ClassFlight classFlight;
 
-    @Column(name="id_passenger")
-    private UUID passengerId;
+    @ManyToOne
+    @JoinColumn(name="passenger_id", referencedColumnName = "id")
+    private Passenger passenger;
 
     @Column
     private String seatCode;
@@ -47,4 +59,15 @@ public class Seat {
 
     @Column
     private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate(){
+        this.createdAt= LocalDateTime.now();
+        this.updatedAt= LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate(){
+        this.updatedAt = LocalDateTime.now();
+    }
 }

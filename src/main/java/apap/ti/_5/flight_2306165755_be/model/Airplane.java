@@ -8,6 +8,8 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,15 +19,16 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-@Builder(toBuilder=true)
 @Entity
 @Table(name="airplanes")
 public class Airplane {
     @Id
+    @Column(name = "id")
     private String id;
 
-    @Column(name = "id_airline")
-    private String airlineId;
+    @ManyToOne
+    @JoinColumn(name = "airline_id", referencedColumnName = "id")
+    private Airline airline;
 
     @Column
     private String model;
@@ -44,4 +47,15 @@ public class Airplane {
 
     @Column
     private Boolean isDeleted;
+
+    @PrePersist
+    protected void onCreate(){
+        this.createdAt= LocalDateTime.now();
+        this.updatedAt= LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate(){
+        this.updatedAt = LocalDateTime.now();
+    }
 }
