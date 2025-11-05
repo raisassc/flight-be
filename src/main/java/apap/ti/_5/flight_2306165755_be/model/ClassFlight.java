@@ -16,9 +16,14 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
+import lombok.EqualsAndHashCode;
 
 @Data
+@EqualsAndHashCode(exclude = {"seats"}) 
+@ToString(callSuper = true, exclude = {"seats"})
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder(toBuilder=true)
@@ -27,10 +32,12 @@ import lombok.NoArgsConstructor;
 public class ClassFlight {
     @Id
     @GeneratedValue
-    private int id;
+    @Column(name = "id")
+    private Integer id;
 
-    @Column(name = "id_flight")
-    private String flightId;
+    @ManyToOne
+    @JoinColumn(name="flight_id", referencedColumnName = "id")
+    private Flight flight;
 
     @Column
     private String classType;
@@ -38,7 +45,7 @@ public class ClassFlight {
     @Column
     private int seatCapacity;
 
-    @OneToMany(mappedBy = "classFlightId", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "classFlight", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Seat> classSeats;
 
     @Column

@@ -7,6 +7,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
@@ -23,6 +25,7 @@ import java.time.LocalDateTime;
 @Table(name="airlines")
 public class Airline {
     @Id
+    @Column(name = "id")
     private String id;
 
     @Column
@@ -37,10 +40,21 @@ public class Airline {
     @Column
     private LocalDateTime updatedAt;
 
-    @OneToMany(mappedBy = "airlineId", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "airline", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Airplane> airplanes;
 
-    @OneToMany(mappedBy = "airlineId", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "airline", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private  List<Flight> flights;
+
+    @PrePersist
+    protected void onCreate(){
+        this.createdAt= LocalDateTime.now();
+        this.updatedAt= LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate(){
+        this.updatedAt = LocalDateTime.now();
+    }
 
 }

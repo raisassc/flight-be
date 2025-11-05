@@ -13,6 +13,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,13 +29,16 @@ import lombok.NoArgsConstructor;
 @Table(name="flights")
 public class Flight {
     @Id
+    @Column(name = "id")
     private String id;
 
-    @Column(name = "id_airline")
-    private String airlineId;
+    @ManyToOne
+    @JoinColumn(name="airline_id", referencedColumnName = "id")
+    private Airline airline;
 
-    @Column(name = "airplane_id")
-    private String airplaneId;
+    @ManyToOne
+    @JoinColumn(name="airplane_id", referencedColumnName = "id")
+    private Airplane airplane;
 
     @Column
     private String originAirportCode;
@@ -57,12 +62,12 @@ public class Flight {
     private int baggageAllowance;
 
     @Column
-    private Text facilities;
+    private String facilities;
 
     @Column
     private int status;
 
-    @OneToMany(mappedBy = "flightId", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "flight", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ClassFlight> classes;
 
     @Column
@@ -73,4 +78,15 @@ public class Flight {
 
     @Column
     private Boolean isDeleted;
+
+    @PrePersist
+    protected void onCreate(){
+        this.createdAt= LocalDateTime.now();
+        this.updatedAt= LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate(){
+        this.updatedAt = LocalDateTime.now();
+    }
 }

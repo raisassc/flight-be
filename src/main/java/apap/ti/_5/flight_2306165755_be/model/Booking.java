@@ -2,39 +2,27 @@ package apap.ti._5.flight_2306165755_be.model;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
-
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.persistence.*;
+import lombok.*;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder(toBuilder=true)
+@Builder(toBuilder = true)
 @Entity
-@Table(name="bookings")
+@Table(name = "bookings")
 public class Booking {
     @Id
+    @Column(name = "id")
     private String id;
 
-    @Column(name="flight_id")
-    private String flightId;
+    @ManyToOne
+    @JoinColumn(name = "flight_id", referencedColumnName = "id")
+    private Flight flight;
 
-    @Column
-    private int classFlightId;
+    @ManyToOne
+    @JoinColumn(name = "class_flight_id", referencedColumnName = "id")
+    private ClassFlight classFlight;
 
     @Column
     private String contactEmail;
@@ -51,7 +39,13 @@ public class Booking {
     @Column
     private Float totalPrice;
 
-    @OneToMany(mappedBy = "bookingId", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    // ⬇️ Many-to-Many dengan Passenger
+    @ManyToMany
+    @JoinTable(
+        name = "booking_passenger",
+        joinColumns = @JoinColumn(name = "booking_id"),
+        inverseJoinColumns = @JoinColumn(name = "passenger_id")
+    )
     private List<Passenger> passengers;
 
     @Column
@@ -63,4 +57,14 @@ public class Booking {
     @Column
     private Boolean isDeleted;
 
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 }
