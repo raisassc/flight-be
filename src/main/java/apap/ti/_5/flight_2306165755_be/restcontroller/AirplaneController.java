@@ -2,6 +2,7 @@ package apap.ti._5.flight_2306165755_be.restcontroller;
 
 import java.util.Date;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.graphql.GraphQlProperties.Http;
@@ -81,13 +82,36 @@ public class AirplaneController {
 
     @DeleteMapping("/airplane/delete/{id}")
     public ResponseEntity<BaseResponse<AirplaneResponse>> deactivateAirplane(
-        @PathVariable String id){
+    @PathVariable String id){
 
         var baseResponse = new BaseResponse<AirplaneResponse>();
-        baseResponse.setStatus(HttpStatus.OK.value());
-        baseResponse.setMessage("Deactivate airplane Successfully");
-        baseResponse.setData(airplaneService.deactivateAirplane(id));
-        baseResponse.setTimestamp(new Date());
-        return new ResponseEntity<>(baseResponse, HttpStatus.OK);
+        AirplaneResponse deactivatedAirplane;
+
+        try {
+            deactivatedAirplane = airplaneService.deactivateAirplane(id);
+            baseResponse.setStatus(HttpStatus.OK.value());
+            baseResponse.setMessage("Airplane status successfully updated.");
+            baseResponse.setData(deactivatedAirplane);
+
+            return new ResponseEntity<>(baseResponse, HttpStatus.OK);
+
+        } catch (NoSuchElementException e) {
+            baseResponse.setStatus(HttpStatus.NOT_FOUND.value());
+            baseResponse.setMessage(e.getMessage()); 
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.NOT_FOUND); 
+            
+        } catch (IllegalStateException e) {
+            baseResponse.setStatus(HttpStatus.BAD_REQUEST.value()); 
+            baseResponse.setMessage(e.getMessage()); 
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.BAD_REQUEST); 
+            
+        } catch (Exception e) {
+            baseResponse.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            baseResponse.setMessage("An unexpected error occurred: " + e.getMessage());
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.INTERNAL_SERVER_ERROR); // 500
+        }
     }
 }

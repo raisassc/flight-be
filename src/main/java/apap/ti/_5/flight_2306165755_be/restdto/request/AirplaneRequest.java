@@ -28,8 +28,20 @@ public class AirplaneRequest {
     @NotNull(message = "Tahun pembuatan tidak boleh kosong")
     private Integer manufactureYear;
 
+
     @AssertTrue(message = "Tahun pembuatan harus kurang dari atau sama dengan tahun sekarang")
     public boolean isManufactureYearValid() {
-        return manufactureYear != null && manufactureYear <= Year.now().getValue();
+    final int EARLIEST_YEAR = 1990; 
+    
+    // 1. Cek null
+    if (manufactureYear == null) {
+        return true; 
+    }
+
+    boolean isNotFuture = manufactureYear <= Year.now().getValue();
+
+    boolean isNotTooOld = manufactureYear > EARLIEST_YEAR;
+
+    return isNotFuture && isNotTooOld;
     }
 }

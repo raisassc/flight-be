@@ -1,6 +1,7 @@
 package apap.ti._5.flight_2306165755_be.restservice;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -79,17 +80,11 @@ public class AirplaneService {
         airplane.setCreatedAt(LocalDateTime.now());
         airplane.setUpdatedAt(LocalDateTime.now());
         airplaneRepository.save(airplane);
-
-
-        airplaneRepository.save(airplane);
         return convertToResponse(airplane);
     }
 
     public AirplaneResponse deactivateAirplane(String id) {
-    Airplane airplane = airplaneRepository.findById(id).orElse(null);
-    if (airplane == null) {
-        return null; // airplane tidak ditemukan di DB
-    }
+    Airplane airplane = airplaneRepository.findById(id).orElseThrow(() -> new NoSuchElementException("Airplane with ID " + id + " not found."));
 
     if (!airplane.getIsDeleted()) {
         List<Flight> flightsByAirplane = flightRepository.findAllByAirplane(airplane);
@@ -98,7 +93,9 @@ public class AirplaneService {
                 .toList();
 
         if (!activeFlight.isEmpty()) {
-            return null; // masih ada flight aktif
+            throw new IllegalStateException(
+                "Cannot deactivate airplane. There are " + activeFlight.size() + " active flight(s) scheduled for this airplane." // <-- Pesan spesifik
+            );
         }
 
         airplane.setIsDeleted(true);
