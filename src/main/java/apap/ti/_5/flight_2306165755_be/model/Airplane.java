@@ -21,6 +21,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Entity
 @Table(name="airplanes")
+@Builder(toBuilder = true)
 public class Airplane {
     @Id
     @Column(name = "id")

@@ -23,4 +23,11 @@ public interface BookingRepository extends JpaRepository<Booking, String>{
 
     @Query("SELECT b FROM Booking b WHERE DATE(b.createdAt) = :date")
     List<Booking> findAllByDate(@Param("date") LocalDate date);
+
+    @Query("SELECT b FROM Booking b WHERE b.createdAt BETWEEN :startDate AND :endDate " +
+           "AND b.status IN (0, 1)") 
+    List<Booking> findBookingsByCreationPeriodAndValidStatus(
+        @Param("startDate") LocalDateTime startDate,
+        @Param("endDate") LocalDateTime endDate
+    );
 }

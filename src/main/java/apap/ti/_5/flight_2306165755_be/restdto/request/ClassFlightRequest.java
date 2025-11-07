@@ -13,7 +13,8 @@ import lombok.NoArgsConstructor;
 public class ClassFlightRequest {
     private Integer id;
     private String classType;
-    @Min(value = 0, message = "Seats capacity tidak boleh kurang dari 0")
+    @Min(value = 1, message = "Seats capacity tidak boleh kurang dari 0")
     private int seatCapacity;
+    @Min(value = 1, message = "Harga tidak boleh kurang dari 0")
     private float price;
 }
