@@ -14,11 +14,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import apap.ti._5.flight_2306165755_be.restdto.request.BookingRequest;
 import apap.ti._5.flight_2306165755_be.restdto.response.BaseResponse;
 import apap.ti._5.flight_2306165755_be.restdto.response.BookingResponse;
+import apap.ti._5.flight_2306165755_be.restdto.response.BookingStatistic;
 import apap.ti._5.flight_2306165755_be.restservice.BookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -139,5 +141,22 @@ public class BookingController {
             baseResponse.setTimestamp(new Date());
             return new ResponseEntity<>(baseResponse, HttpStatus.NOT_FOUND); // 404
         }
+    }
+
+    @GetMapping("/statistics")
+    public ResponseEntity<BaseResponse<BookingStatistic>> getStatistics(
+        @RequestParam(required = true) int month,
+        @RequestParam(required = true) int year) 
+    {
+        var baseResponse = new BaseResponse<BookingStatistic>();
+        
+        BookingStatistic stats = bookingService.getBookingStatistics(month, year); 
+        
+        baseResponse.setStatus(HttpStatus.OK.value());
+        baseResponse.setData(stats);
+        baseResponse.setMessage("Statistics retrieved successfully");
+        baseResponse.setTimestamp(new Date());
+        
+        return new ResponseEntity<>(baseResponse, HttpStatus.OK);
     }
 }

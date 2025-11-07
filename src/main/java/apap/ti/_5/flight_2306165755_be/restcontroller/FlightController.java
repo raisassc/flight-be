@@ -117,7 +117,6 @@ public class FlightController {
         }
         
         try {
-            // Panggil service untuk update metadata
             FlightResponse updatedFlight = flightService.updateFlight(id, request);
 
             baseResponse.setStatus(HttpStatus.OK.value());
@@ -127,30 +126,43 @@ public class FlightController {
             return new ResponseEntity<>(baseResponse, HttpStatus.OK);
             
         } catch (IllegalStateException e) {
-            // Tangkap IllegalStateException (misal: Cannot update cancelled flight)
             baseResponse.setStatus(HttpStatus.BAD_REQUEST.value());
             baseResponse.setMessage(e.getMessage());
             baseResponse.setTimestamp(new Date());
             return new ResponseEntity<>(baseResponse, HttpStatus.BAD_REQUEST);
         } catch (EntityNotFoundException e) {
-            // Tangkap EntityNotFoundException
             baseResponse.setStatus(HttpStatus.NOT_FOUND.value());
             baseResponse.setMessage(e.getMessage());
             baseResponse.setTimestamp(new Date());
             return new ResponseEntity<>(baseResponse, HttpStatus.NOT_FOUND);
         }
-}
+    }
 
 
     @DeleteMapping("/flight/delete/{id}")
     public ResponseEntity<BaseResponse<FlightResponse>> deactiveFlights(@PathVariable ("id") String id){
-
         var baseResponse = new BaseResponse<FlightResponse>();
-        baseResponse.setStatus(HttpStatus.OK.value());
-        baseResponse.setMessage("Deactivate airplane Successfully");
-        baseResponse.setData(flightService.cancelFlight(id));
-        baseResponse.setTimestamp(new Date());
-        return new ResponseEntity<>(baseResponse, HttpStatus.OK);
+
+        try {
+            FlightResponse cancelledFlight = flightService.cancelFlight(id); // Ini melempar Exception
+            
+            baseResponse.setStatus(HttpStatus.OK.value());
+            baseResponse.setData(cancelledFlight);
+            baseResponse.setMessage("Flight successfully cancelled/deactivated.");
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.OK);
+            
+        } catch (IllegalStateException e) {
+            baseResponse.setStatus(HttpStatus.BAD_REQUEST.value()); 
+            baseResponse.setMessage(e.getMessage());
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.BAD_REQUEST);
+        } catch (EntityNotFoundException e) {
+            baseResponse.setStatus(HttpStatus.NOT_FOUND.value());
+            baseResponse.setMessage(e.getMessage());
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.NOT_FOUND);
+        }
     }
 
 }

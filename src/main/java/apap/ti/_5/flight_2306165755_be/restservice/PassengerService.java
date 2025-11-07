@@ -38,6 +38,16 @@ public class PassengerService {
 
         return response;
     }
+    public void unbookAllSeatsForFlight(Passenger passenger, Flight flight) {
+        // Cari semua kursi yang dimiliki penumpang ini dalam konteks penerbangan ini
+        List<Seat> seatsToUnbook = seatRepository.findByPassengerAndClassFlight_Flight(passenger, flight); 
+
+        for (Seat seat : seatsToUnbook) {
+            seat.setPassenger(null);
+            seat.setIsBooked(false);
+            seatRepository.save(seat);
+        }
+    }
 
     public List<PassengerResponse> getAllPassangers(){
         return passengerRepository.findAll().stream().map(this::convertToResponse).toList();
@@ -48,11 +58,9 @@ public class PassengerService {
         // --- ITERASI: Memproses setiap permintaan penugasan kursi ---
         for (PassengerRequest request : requests) {
             
-            // 1. Fetch Passenger (Wajib ada)
             Passenger passenger = passengerRepository.findById(request.getId())
                 .orElseThrow(() -> new EntityNotFoundException("Passenger not found with ID: " + request.getId()));
 
-            // 2. Fetch Kursi Baru (Wajib ada)
             Integer newSeatId = request.getSeatId();
             if (newSeatId == null) {
                 throw new IllegalArgumentException("New seat ID must be provided for passenger " + passenger.getFullname());
@@ -61,21 +69,16 @@ public class PassengerService {
             Seat newSeat = seatRepository.findById(newSeatId)
                 .orElseThrow(() -> new EntityNotFoundException("New seat not found with ID: " + newSeatId));
 
-            // 3. Dapatkan Context Flight untuk Unbooking Logic
             Flight flightContext = newSeat.getClassFlight().getFlight();
             
-            // 4. UNBOOK KURSI LAMA (dalam penerbangan yang sama)
-            // Cari kursi lama yang ditempati oleh penumpang ini UNTUK FLIGHT YANG SAMA
             List<Seat> oldSeatsInSameFlight = seatRepository.findByPassengerAndClassFlight_Flight(passenger, flightContext);
             
             for (Seat oldSeat : oldSeatsInSameFlight) {
-                // Unbook kursi lama
                 oldSeat.setPassenger(null);
                 oldSeat.setIsBooked(false);
                 seatRepository.save(oldSeat);
             } 
 
-            // 5. VALIDASI & BOOK KURSI BARU
             if (newSeat.getIsBooked()) {
                 throw new IllegalStateException("Seat " + newSeat.getSeatCode() + " is already booked.");
             }
