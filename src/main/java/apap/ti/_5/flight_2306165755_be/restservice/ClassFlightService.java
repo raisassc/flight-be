@@ -1,7 +1,10 @@
 package apap.ti._5.flight_2306165755_be.restservice;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -69,14 +72,27 @@ public class ClassFlightService {
         classFlight.setAvailableSeats(newCapacity - bookedSeatCount); 
     }
 
-    public List<ClassFlight> createClassFlights(String flightId, List<ClassFlightRequest> classRequests) {
-        Flight existingFlight = flightRepository.findById(flightId)
-            .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + flightId));
+    public List<ClassFlight> createClassFlights(Flight flight, List<ClassFlightRequest> classRequests) {
+        Set<String> classTypes = new HashSet<>();
+        for (ClassFlightRequest classReq : classRequests) {
+            if (!classTypes.add(classReq.getClassType().toUpperCase())) { // Tambahkan dan cek
+                throw new IllegalStateException("Class type '" + classReq.getClassType() + "' sudah terdaftar dalam permintaan ini. Nama kelas harus unik.");
+            }
+        }
+
+        boolean hasConflict = classRequests.stream()
+            .anyMatch(request -> 
+                flight.getClasses().stream()
+                    .anyMatch(existingCf -> existingCf.getClassType().equalsIgnoreCase(request.getClassType()))
+            );
+
+        if (hasConflict) {
+            throw new IllegalStateException("Satu atau lebih Class Type yang diminta sudah terdaftar.");
+        }
             
-        int airplaneCapacity = existingFlight.getAirplane().getSeatCapacity();
+        int airplaneCapacity = flight.getAirplane().getSeatCapacity();
         int newTotalCapacity = 0;
         
-        // 2. Lakukan Validasi Total Kapasitas
         for (ClassFlightRequest classReq : classRequests) {
             newTotalCapacity += classReq.getSeatCapacity();
         }
@@ -87,10 +103,15 @@ public class ClassFlightService {
         
         List<ClassFlight> createdClasses = new ArrayList<>();
         for (ClassFlightRequest classReq : classRequests) {
-            
-            // A. Buat ClassFlight
+            if (classReq.getPrice() < 1) {
+                throw new IllegalArgumentException("Harga tidak boleh kurang dari 1");
+            }
+            if (classReq.getSeatCapacity() < 1) {
+                throw new IllegalArgumentException("Seats capacity tidak boleh kurang dari 1");
+            }
+
             ClassFlight newCf = ClassFlight.builder()
-                .flight(existingFlight) // Menggunakan referensi Flight yang sudah ada
+                .flight(flight) 
                 .classType(classReq.getClassType())
                 .price(classReq.getPrice())
                 .seatCapacity(0) 
@@ -99,75 +120,89 @@ public class ClassFlightService {
                 
             ClassFlight savedCf = classFlightRepository.save(newCf); 
 
-            existingFlight.getClasses().add(newCf);
-            
-            manageSeats(savedCf, classReq.getSeatCapacity(), flightId); 
-            
+            // flight.getClasses().add(newCf);
+            manageSeats(savedCf, classReq.getSeatCapacity(), flight.getId()); 
             createdClasses.add(classFlightRepository.save(savedCf)); 
         }
         
         return createdClasses;
     }
 
-    public List<ClassFlight> updateFlightClasses(String flightId, List<ClassFlightRequest> classRequests) {
-        
+   public List<ClassFlight> updateFlightClasses(String flightId, List<ClassFlightRequest> classRequests) {
         Flight existingFlight = flightRepository.findById(flightId)
-            .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + flightId));
-            
-        int airplaneCapacity = existingFlight.getAirplane().getSeatCapacity();
-        int newTotalCapacity = 0;
-
+        .orElseThrow(() -> new NoSuchElementException("Flight not found with ID: " + flightId));
+        Set<String> requestClassTypes = new HashSet<>();
         for (ClassFlightRequest classReq : classRequests) {
-            newTotalCapacity += classReq.getSeatCapacity();
+            if (!requestClassTypes.add(classReq.getClassType().toUpperCase())) {
+                throw new IllegalStateException("Class type '" + classReq.getClassType() + "' duplicated in the request.");
+            }
         }
+
         
+        int airplaneCapacity = existingFlight.getAirplane().getSeatCapacity();
+        int newTotalCapacity = classRequests.stream()
+            .mapToInt(ClassFlightRequest::getSeatCapacity)
+            .sum();
+
         if (newTotalCapacity > airplaneCapacity) {
             throw new IllegalStateException("Total kapasitas kursi baru (" + newTotalCapacity + 
                                             ") MELEBIHI kapasitas pesawat (" + airplaneCapacity + ")");
         }
         
         List<ClassFlight> updatedClasses = new ArrayList<>();
+        Set<Integer> updatedIds = classRequests.stream()
+            .filter(r -> r.getId() != null)
+            .map(ClassFlightRequest::getId)
+            .collect(Collectors.toSet());
 
-        for (ClassFlightRequest  classReq : classRequests) {
-            
+        for (ClassFlightRequest classReq : classRequests) {
             if (classReq.getId() != null) {
-                // KASUS UPDATE/DELETE
-                ClassFlight cf = classFlightRepository.findById(classReq.getId()).orElse(null);
+                ClassFlight cf = classFlightRepository.findById(classReq.getId())
+                    .orElseThrow(() -> new NoSuchElementException("ClassFlight not found with ID: " + classReq.getId()));
 
-                if (classReq.getSeatCapacity() == 0) {
+                int currentCapacity = cf.getSeatCapacity();
+                int requestedCapacity = classReq.getSeatCapacity();
+
+                if (requestedCapacity < currentCapacity) {
+                    long bookedSeats = seatRepository.countByClassFlightAndIsBookedTrue(cf);
+                    if (requestedCapacity < bookedSeats) {
+                        throw new IllegalStateException(
+                            "Gagal mengurangi kapasitas kelas '" + cf.getClassType() + "'. " +
+                            "Minimal kapasitas adalah " + bookedSeats + " karena sudah ada kursi terbooking."
+                        );
+                    }
+                }
+                
+                if (requestedCapacity == 0) {
                     if (seatRepository.countByClassFlightAndIsBookedTrue(cf) > 0) {
                         throw new IllegalStateException("Tidak bisa menghapus kelas '" + cf.getClassType() + "' karena masih ada kursi terbooking.");
                     }
                     classFlightRepository.delete(cf);
                     continue; 
-
                 } else {
                     cf.setClassType(classReq.getClassType()); 
                     cf.setPrice(classReq.getPrice());
-
-                    manageSeats(cf, classReq.getSeatCapacity(), flightId); 
-                    
+                    manageSeats(cf, requestedCapacity, flightId); 
                     updatedClasses.add(classFlightRepository.save(cf));
                 }
-                
             } else {
-                // KASUS CREATE ClassFlight BARU
-                ClassFlight newCf = ClassFlight.builder()
-                       .flight(existingFlight)
-                       .classType(classReq.getClassType())
-                       .price(classReq.getPrice())
-                       .seatCapacity(0) 
-                       .availableSeats(0)
-                       .build();
-                       
-                ClassFlight savedCf = classFlightRepository.save(newCf); 
-                
-                manageSeats(savedCf, classReq.getSeatCapacity(), flightId);
-                updatedClasses.add(classFlightRepository.save(savedCf)); 
+                    ClassFlight newCf = ClassFlight.builder()
+                        .flight(existingFlight)
+                        .classType(classReq.getClassType())
+                        .price(classReq.getPrice())
+                        .seatCapacity(0) 
+                        .availableSeats(0)
+                        .build();
+                        
+                    ClassFlight savedCf = classFlightRepository.save(newCf); 
+                    
+                    manageSeats(savedCf, classReq.getSeatCapacity(), flightId);
+                    updatedClasses.add(classFlightRepository.save(savedCf)); 
+                }
             }
+            return updatedClasses;
         }
-        return updatedClasses;
-    }
+
     public void unbookAllSeats(String flightId) {
     
         List<ClassFlight> classes = classFlightRepository.findByFlightId(flightId);
@@ -177,11 +212,7 @@ public class ClassFlightService {
         }
 
         for (ClassFlight classFlight : classes) {
-            
-
             List<Seat> bookedSeats = seatRepository.findByClassFlightAndIsBookedTrue(classFlight);
-            
-
             for (Seat seat : bookedSeats) {
                 seat.setIsBooked(false);
                 seatRepository.save(seat);
@@ -213,7 +244,7 @@ public class ClassFlightService {
         List<SeatResponse> seatResponses = classFlight.getClassSeats().stream()
             .map(seatService::convertToResponse) 
             .collect(Collectors.toList());
-        int availableSeats = seatRepository.countByClassFlightAndIsBookedFalse(classFlight)-seatRepository.countByClassFlightAndIsBookedTrue(classFlight);
+        int availableSeats = seatRepository.countByClassFlightAndIsBookedFalse(classFlight);
         ClassFlightResponse response = ClassFlightResponse.builder()
         .id(classFlight.getId())
         .airplaneId(classFlight.getFlight().getAirplane().getId())
