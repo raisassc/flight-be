@@ -16,5 +16,6 @@ public interface SeatRepository extends JpaRepository<Seat, Integer>{
     List<Seat> findByClassFlightAndIsBookedTrue(ClassFlight classFlight);
     Optional<Seat> findById(Integer id);
     List<Seat> findByPassengerAndClassFlight_Flight(Passenger passenger, Flight flight);
+    List<Seat> findByClassFlightAndIsBookedFalseOrderBySeatCodeDesc(ClassFlight classFlight);
 }
 

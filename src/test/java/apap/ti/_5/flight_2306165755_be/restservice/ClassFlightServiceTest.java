@@ -17,15 +17,21 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
 
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class ClassFlightServiceTest {
 
     @Mock
@@ -37,7 +43,6 @@ public class ClassFlightServiceTest {
     @Mock
     private SeatService seatService;
 
-    // Menggunakan @InjectMocks untuk menyuntikkan Mock ke Spy
     @InjectMocks
     private ClassFlightService classFlightService;
 
@@ -87,12 +92,12 @@ public class ClassFlightServiceTest {
                 .build();
         List<ClassFlightRequest> requests = Arrays.asList(requestBusiness);
         
-        // Mocking save: Agar ClassFlight mendapatkan ID, dan manageSeats bisa memanggil save lagi
         when(classFlightRepository.save(any(ClassFlight.class))).thenAnswer(i -> {
             ClassFlight cf = i.getArgument(0);
             if (cf.getId() == null) cf.setId(2);
             return cf;
         });
+        when(seatRepository.saveAll(anyList())).thenAnswer(i -> i.getArgument(0));
 
         // Act
         List<ClassFlight> createdClasses = classFlightService.createClassFlights(testFlight, requests);
@@ -102,17 +107,17 @@ public class ClassFlightServiceTest {
         assertEquals("Business", createdClasses.get(0).getClassType());
         assertEquals(50, createdClasses.get(0).getSeatCapacity());
         
-        // Verifikasi Seat dibuat 50 kali (sesuai seatCapacity)
-        verify(seatRepository, times(50)).save(any(Seat.class));
+        verify(seatRepository, times(1)).saveAll(argThat(list -> ((List<Seat>) list).size() == 50));
+        // 1 save (initial) + 1 save (update capacity)
+        verify(classFlightRepository, times(2)).save(any(ClassFlight.class));
     }
 
     @Test
     void testCreateClassFlights_Failure_CapacityExceeded() {
         // Arrange
-        // Total capacity diminta: 150 (existing) + 100 (new) + 1 (new) = 251. Max pesawat: 200.
-        testFlight.getClasses().clear(); // Kosongkan dulu untuk pengujian kapasitas total
+        testFlight.getClasses().clear(); 
         
-        ClassFlightRequest req1 = requestEconomy.toBuilder().seatCapacity(100).build();
+        ClassFlightRequest req1 = requestEconomy.toBuilder().seatCapacity(100).classType("Economy").build();
         ClassFlightRequest req2 = req1.toBuilder().classType("First").seatCapacity(101).build(); // 100 + 101 = 201 > 200
         
         List<ClassFlightRequest> requests = Arrays.asList(req1, req2);
@@ -120,7 +125,7 @@ public class ClassFlightServiceTest {
         // Act & Assert
         assertThrows(IllegalStateException.class, () -> {
             classFlightService.createClassFlights(testFlight, requests);
-        }, "MELEBIHI kapasitas pesawat (200)");
+        }, "Total kapasitas kursi (201) MELEBIHI kapasitas pesawat (200)");
         
         verify(classFlightRepository, never()).save(any());
     }
@@ -134,7 +139,24 @@ public class ClassFlightServiceTest {
         // Act & Assert
         assertThrows(IllegalStateException.class, () -> {
             classFlightService.createClassFlights(testFlight, requests);
-        }, "Class Type yang diminta sudah terdaftar.");
+        }, "Satu atau lebih Class Type yang diminta sudah terdaftar.");
+    }
+
+    @Test
+    void testCreateClassFlights_Failure_ClassTypeDuplicatedInRequest() {
+        // Arrange
+        testFlight.getClasses().clear(); 
+        ClassFlightRequest req1 = requestEconomy.toBuilder().classType("Economy").build();
+        ClassFlightRequest req2 = req1.toBuilder().classType("Economy").build(); // Duplikat
+        
+        List<ClassFlightRequest> requests = Arrays.asList(req1, req2);
+
+        // Act & Assert
+        assertThrows(IllegalStateException.class, () -> {
+            classFlightService.createClassFlights(testFlight, requests);
+        }, "Class type 'Economy' sudah terdaftar dalam permintaan ini. Nama kelas harus unik.");
+        
+        verify(classFlightRepository, never()).save(any());
     }
     
     @Test
@@ -149,57 +171,136 @@ public class ClassFlightServiceTest {
         }, "Harga tidak boleh kurang dari 1");
     }
 
+    @Test
+    void testCreateClassFlights_Failure_InvalidSeatCapacity() {
+        // Arrange
+        ClassFlightRequest invalidCapacityRequest = requestEconomy.toBuilder().classType("Business").seatCapacity(0).build(); // Capacity < 1
+        List<ClassFlightRequest> requests = Arrays.asList(invalidCapacityRequest);
+
+        // Act & Assert
+        assertThrows(IllegalArgumentException.class, () -> {
+            classFlightService.createClassFlights(testFlight, requests);
+        }, "Seats capacity tidak boleh kurang dari 1");
+    }
+
     // --- Test updateFlightClasses ---
 
-    // @Test
-    // void testUpdateFlightClasses_Success_AddNewAndShrinkCapacity() {
-    //     // Arrange
-    //     String flightId = testFlight.getId();
-    //     when(flightRepository.findById(flightId)).thenReturn(Optional.of(testFlight));
+    @Test
+    void testUpdateFlightClasses_Success_AddNewAndShrinkCapacity() {
+        // Arrange
+        String flightId = testFlight.getId();
         
-    //     // Class Lama (Economy): Kapasitas 150, Booked 50
-    //     when(seatRepository.countByClassFlightAndIsBookedTrue(testClassFlight)).thenReturn(50);
-    //     when(classFlightRepository.findById(testClassFlight.getId())).thenReturn(Optional.of(testClassFlight));
+        when(flightRepository.findById(flightId)).thenReturn(Optional.of(testFlight));
         
-    //     // 1. Update Existing (Shrink): Economy 150 -> 100 (Masih > Booked 50)
-    //     ClassFlightRequest updateExisting = ClassFlightRequest.builder()
-    //             .id(testClassFlight.getId())
-    //             .classType("Economy")
-    //             .seatCapacity(100) 
-    //             .price(550.0f)
-    //             .build();
+        // Class Lama (Economy): Kapasitas 150, Booked 50
+        when(seatRepository.countByClassFlightAndIsBookedTrue(testClassFlight)).thenReturn(50);
+        when(classFlightRepository.findById(testClassFlight.getId())).thenReturn(Optional.of(testClassFlight));
         
-    //     // 2. Add New Class: FirstClass 100 seats
-    //     ClassFlightRequest addNew = ClassFlightRequest.builder()
-    //             .classType("FirstClass")
-    //             .seatCapacity(100)
-    //             .price(3000.0f)
-    //             .build();
+        // 1. Update Existing (Shrink): Economy 150 -> 100
+        ClassFlightRequest updateExisting = ClassFlightRequest.builder()
+                .id(testClassFlight.getId())
+                .classType("Economy")
+                .seatCapacity(100) 
+                .price(550.0f)
+                .build();
+        
+        // 2. Add New Class: FirstClass 100 seats
+        ClassFlightRequest addNew = ClassFlightRequest.builder()
+                .classType("FirstClass")
+                .seatCapacity(100)
+                .price(3000.0f)
+                .build();
                 
-    //     // Total capacity: 100 (updated existing) + 100 (new) = 200 (MAX)
+        // Mock save untuk kelas baru dan update kelas lama
+        when(classFlightRepository.save(any(ClassFlight.class))).thenAnswer(i -> {
+            ClassFlight cf = i.getArgument(0);
+            if (cf.getId() == null) cf.setId(99); 
+            return cf;
+        });
         
-    //     // Mock save untuk kelas baru dan update kelas lama
-    //     when(classFlightRepository.save(any(ClassFlight.class))).thenAnswer(i -> {
-    //         ClassFlight cf = i.getArgument(0);
-    //         if (cf.getId() == null) cf.setId(99); 
-    //         return cf;
-    //     });
-
-    //     // Act
-    //     classFlightService.updateFlightClasses(flightId, Arrays.asList(updateExisting, addNew));
-
-    //     // Assert
-    //     ArgumentCaptor<ClassFlight> captor = ArgumentCaptor.forClass(ClassFlight.class);
-    //     verify(classFlightRepository, times(2)).save(captor.capture()); // Dua kali save
+        // Mocking saveAll dan deleteAll
+        when(seatRepository.saveAll(anyList())).thenAnswer(i -> i.getArgument(0));
         
-    //     // Verifikasi hasil update Economy (Panggilan Pertama)
-    //     ClassFlight savedEconomy = captor.getAllValues().stream().filter(c -> c.getClassType().equals("Economy")).findFirst().get();
-    //     assertEquals(100, savedEconomy.getSeatCapacity());
-    //     assertEquals(50, savedEconomy.getAvailableSeats()); // 100 - 50 booked
+        // Mock: Ketika kapasitas di-shrink, tidak ada unbooked seat yang perlu dihapus (karena kapasitas awal 150, booked 50, sisa unbooked 100)
+        List<Seat> unbookedSeats = new ArrayList<>(); // Di sini, kita tidak perlu memikirkan penghapusan karena kita hanya menguji pengurangan capacity
+        when(seatRepository.findByClassFlightAndIsBookedFalseOrderBySeatCodeDesc(testClassFlight)).thenReturn(unbookedSeats);
 
-    //     // Verifikasi Seat dibuat 100 kali (untuk FirstClass baru)
-    //     verify(seatRepository, times(100)).save(any(Seat.class)); 
-    // }
+
+        // Act
+        classFlightService.updateFlightClasses(flightId, Arrays.asList(updateExisting, addNew));
+
+        // Assert
+        // Total save: 1x (Economy update) + 2x (FirstClass create) = 3x save
+        ArgumentCaptor<ClassFlight> captor = ArgumentCaptor.forClass(ClassFlight.class);
+        verify(classFlightRepository, times(3)).save(captor.capture()); 
+        
+        // Verifikasi Seat dibuat 100 kali (untuk FirstClass baru)
+        verify(seatRepository, times(1)).saveAll(argThat(list -> ((List<Seat>) list).size() == 100));
+    }
+
+    @Test
+    void testUpdateFlightClasses_Success_MaintainCapacity() {
+        // Arrange
+        String flightId = testFlight.getId();
+        when(flightRepository.findById(flightId)).thenReturn(Optional.of(testFlight));
+        
+        when(seatRepository.countByClassFlightAndIsBookedTrue(testClassFlight)).thenReturn(50);
+        when(classFlightRepository.findById(testClassFlight.getId())).thenReturn(Optional.of(testClassFlight));
+        
+        // Permintaan update: Kapasitas tetap 150
+        ClassFlightRequest updateRequest = ClassFlightRequest.builder()
+                .id(testClassFlight.getId())
+                .classType("Economy")
+                .seatCapacity(150) 
+                .price(550.0f) // Update price
+                .build();
+        
+        // Act
+        classFlightService.updateFlightClasses(flightId, Arrays.asList(updateRequest));
+        
+        // Assert
+        ArgumentCaptor<ClassFlight> captor = ArgumentCaptor.forClass(ClassFlight.class);
+        verify(classFlightRepository, times(1)).save(captor.capture());
+        assertEquals(550.0f, captor.getValue().getPrice());
+        assertEquals(150, captor.getValue().getSeatCapacity());
+        
+        // Verify manageSeats tidak memanggil operasi DB untuk Seat jika capacity tidak berubah
+        verify(seatRepository, never()).saveAll(anyList());
+        verify(seatRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    void testUpdateFlightClasses_Failure_FlightNotFound() {
+        // Arrange
+        String flightId = "NOT-EXIST";
+        when(flightRepository.findById(flightId)).thenReturn(Optional.empty());
+        
+        // Act & Assert
+        assertThrows(NoSuchElementException.class, () -> {
+            classFlightService.updateFlightClasses(flightId, Arrays.asList(requestEconomy));
+        }, "Flight not found with ID: NOT-EXIST");
+    }
+
+    @Test
+    void testUpdateFlightClasses_Failure_ClassFlightNotFound() {
+        // Arrange
+        String flightId = testFlight.getId();
+        when(flightRepository.findById(flightId)).thenReturn(Optional.of(testFlight));
+        
+        ClassFlightRequest updateRequest = ClassFlightRequest.builder()
+                .id(999) // ID yang tidak ada
+                .classType("Economy")
+                .seatCapacity(150) 
+                .price(500.0f)
+                .build();
+        
+        when(classFlightRepository.findById(999)).thenReturn(Optional.empty());
+        
+        // Act & Assert
+        assertThrows(NoSuchElementException.class, () -> {
+            classFlightService.updateFlightClasses(flightId, Arrays.asList(updateRequest));
+        }, "ClassFlight not found with ID: 999");
+    }
 
     @Test
     void testUpdateFlightClasses_Failure_ReduceBelowBookedSeats() {
@@ -279,6 +380,25 @@ public class ClassFlightServiceTest {
         verify(classFlightRepository, never()).delete(any());
     }
 
+    @Test
+    void testUpdateFlightClasses_Failure_CapacityExceeded() {
+        // Arrange
+        String flightId = testFlight.getId();
+        when(flightRepository.findById(flightId)).thenReturn(Optional.of(testFlight));
+        
+        // Permintaan update: Total kapasitas 201 (> 200)
+        ClassFlightRequest updateExisting = requestEconomy.toBuilder().id(1).seatCapacity(150).build();
+        ClassFlightRequest addNew = requestEconomy.toBuilder().id(null).classType("First").seatCapacity(51).build();
+        
+        // Act & Assert
+        assertThrows(IllegalStateException.class, () -> {
+            classFlightService.updateFlightClasses(flightId, Arrays.asList(updateExisting, addNew));
+        }, "Total kapasitas kursi baru (201) MELEBIHI kapasitas pesawat (200)");
+        
+        verify(classFlightRepository, never()).save(any());
+    }
+
+
     // --- Test unbookAllSeats ---
 
     @Test
@@ -288,7 +408,7 @@ public class ClassFlightServiceTest {
         Seat bookedSeat1 = Seat.builder().id(1).classFlight(testClassFlight).isBooked(true).build();
         Seat bookedSeat2 = Seat.builder().id(2).classFlight(testClassFlight).isBooked(true).build();
         
-        // Available Seats awal: 150
+        // Available Seats awal: 148
         testClassFlight.setAvailableSeats(148); 
         
         when(classFlightRepository.findByFlightId(flightId)).thenReturn(Arrays.asList(testClassFlight));
@@ -300,13 +420,28 @@ public class ClassFlightServiceTest {
         // Assert
         // Verifikasi 2 seat di-unbook
         verify(seatRepository, times(2)).save(any(Seat.class));
-        assertFalse(bookedSeat1.getIsBooked()); // Assert state berubah
+        assertFalse(bookedSeat1.getIsBooked()); 
         
         // Verifikasi availableSeats diperbarui (148 + 2 = 150)
         ArgumentCaptor<ClassFlight> captor = ArgumentCaptor.forClass(ClassFlight.class);
         verify(classFlightRepository, times(1)).save(captor.capture());
         
         assertEquals(150, captor.getValue().getAvailableSeats());
+    }
+    
+    @Test
+    void testUnbookAllSeats_Success_NoClassesFound() {
+        // Arrange
+        String flightId = "GA-NO-CLASS";
+        when(classFlightRepository.findByFlightId(flightId)).thenReturn(Collections.emptyList());
+
+        // Act
+        classFlightService.unbookAllSeats(flightId);
+
+        // Assert
+        // Memastikan tidak ada interaksi dengan repository lain jika kelas kosong
+        verify(seatRepository, never()).findByClassFlightAndIsBookedTrue(any());
+        verify(classFlightRepository, never()).save(any());
     }
 
     // --- Test deleteClassFlight ---
@@ -315,8 +450,12 @@ public class ClassFlightServiceTest {
     void testDeleteClassFlight_Success_NoBookedSeats() {
         // Arrange
         Integer classId = testClassFlight.getId();
+        testClassFlight.getClassSeats().add(Seat.builder().id(1).build());
         when(classFlightRepository.findById(classId)).thenReturn(Optional.of(testClassFlight));
         when(seatRepository.countByClassFlightAndIsBookedTrue(testClassFlight)).thenReturn(0);
+        
+        when(seatRepository.countByClassFlightAndIsBookedFalse(testClassFlight)).thenReturn(150);
+        when(seatService.convertToResponse(any(Seat.class))).thenReturn(new SeatResponse());
 
         // Act
         ClassFlightResponse response = classFlightService.deleteClassFlight(classId);
@@ -324,6 +463,18 @@ public class ClassFlightServiceTest {
         // Assert
         assertNotNull(response);
         verify(classFlightRepository, times(1)).delete(testClassFlight);
+    }
+
+    @Test
+    void testDeleteClassFlight_Failure_ClassFlightNotFound() {
+        // Arrange
+        Integer classId = 999;
+        when(classFlightRepository.findById(classId)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        assertThrows(EntityNotFoundException.class, () -> {
+            classFlightService.deleteClassFlight(classId);
+        }, "ClassFlight not found with ID: 999");
     }
 
     @Test
@@ -346,8 +497,9 @@ public class ClassFlightServiceTest {
     @Test
     void testConvertToResponse_Success() {
         // Arrange
-        // Siapkan data minimal yang dibutuhkan oleh convertToResponse
         testClassFlight.getClassSeats().add(Seat.builder().id(1).build());
+        
+        // Mocking repo call inside convertToResponse
         when(seatRepository.countByClassFlightAndIsBookedFalse(testClassFlight)).thenReturn(100);
         when(seatService.convertToResponse(any(Seat.class))).thenReturn(new SeatResponse());
         
@@ -358,7 +510,7 @@ public class ClassFlightServiceTest {
         assertEquals(testClassFlight.getId(), response.getId());
         assertEquals(testClassFlight.getClassType(), response.getClassType());
         assertEquals(testAirplane.getId(), response.getAirplaneId());
-        assertEquals(100, response.getAvailableSeats());
+        assertEquals(100, response.getAvailableSeats()); 
         verify(seatService, times(1)).convertToResponse(any(Seat.class));
     }
 }

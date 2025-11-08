@@ -32,42 +32,47 @@ public class ClassFlightService {
      * Helper method untuk mengelola entitas Seat saat seatCapacity ClassFlight berubah.
      */
     private void manageSeats(ClassFlight classFlight, int newCapacity, String flightId) {
-        
-        // Hitung jumlah kursi yang sudah terbooking
         int bookedSeatCount = seatRepository.countByClassFlightAndIsBookedTrue(classFlight);
-        
+        int currentCapacity = classFlight.getSeatCapacity();
+
         if (newCapacity < bookedSeatCount) {
             throw new IllegalStateException("Kapasitas kursi baru (" + newCapacity + 
                                             ") tidak boleh kurang dari kursi yang sudah terbooking (" + bookedSeatCount + 
                                             ") untuk kelas " + classFlight.getClassType() + ".");
         }
 
-        // 1. GENERATE Kursi Baru (Jika newCapacity > capacity lama)
-        if (newCapacity > classFlight.getSeatCapacity()) {
-            // ... [Implementasi logika GENERATE Kursi yang sudah kita bahas] ...
-            int seatsToGenerate = newCapacity - classFlight.getSeatCapacity();
+        if (newCapacity > currentCapacity) {
+            int seatsToGenerate = newCapacity - currentCapacity;
             String classPrefix = classFlight.getClassType().substring(0, Math.min(2, classFlight.getClassType().length())).toUpperCase();
             String seatPrefix = flightId + "-" + classPrefix;
-            int startNumber = classFlight.getSeatCapacity() + 1;
+            int startNumber = currentCapacity + 1;
             
+            List<Seat> newSeats = new ArrayList<>();
             for (int i = 0; i < seatsToGenerate; i++) {
-                // ... [Buat dan simpan entitas Seat baru] ...
                 Seat newSeat = Seat.builder()
                     .classFlight(classFlight)
                     .seatCode(String.format("%s%03d", seatPrefix, startNumber + i))
                     .isBooked(false)
                     .build();
-                seatRepository.save(newSeat);
-                if (classFlight.getClassSeats() == null) {
-                classFlight.setClassSeats(new ArrayList<>());
-                }
-                classFlight.getClassSeats().add(newSeat);
+                newSeats.add(newSeat);
             }
-        } 
-        
-        // 2. Jika Kapasitas Berkurang, tidak ada penghapusan Seat fisik.
-        
-        // 3. Update kapasitas dan available seats
+            seatRepository.saveAll(newSeats);
+            if (classFlight.getClassSeats() == null) {
+                classFlight.setClassSeats(new ArrayList<>());
+            }
+            classFlight.getClassSeats().addAll(newSeats);
+
+        } else if (newCapacity < currentCapacity) {
+            int seatsToDelete = currentCapacity - newCapacity;
+            List<Seat> unbookedSeats = seatRepository.findByClassFlightAndIsBookedFalseOrderBySeatCodeDesc(classFlight);
+            List<Seat> seatsToRemove = unbookedSeats.stream()
+                                                    .limit(seatsToDelete)
+                                                    .collect(Collectors.toList());
+            seatRepository.deleteAll(seatsToRemove);
+            // if (classFlight.getClassSeats() != null) {
+            //     classFlight.getClassSeats().removeAll(seatsToRemove);
+            // }
+        }
         classFlight.setSeatCapacity(newCapacity);
         classFlight.setAvailableSeats(newCapacity - bookedSeatCount); 
     }
@@ -119,7 +124,6 @@ public class ClassFlightService {
                 .build();
                 
             ClassFlight savedCf = classFlightRepository.save(newCf); 
-
             // flight.getClasses().add(newCf);
             manageSeats(savedCf, classReq.getSeatCapacity(), flight.getId()); 
             createdClasses.add(classFlightRepository.save(savedCf)); 

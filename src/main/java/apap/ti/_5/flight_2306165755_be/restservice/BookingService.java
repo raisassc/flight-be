@@ -62,31 +62,23 @@ public class BookingService {
         String flightId = flight.getId();
         String originCode = flight.getOriginAirportCode();
         String destinationCode = flight.getDestinationAirportCode();
-        
-        // Buat prefix yang menjadi dasar pencarian urutan
         String prefix = String.format("%s-%s-%s", flightId, originCode, destinationCode);
-
-        // 💡 PERBAIKAN: Gunakan method repository yang baru dan lebih bersih
         Optional<String> lastSequenceOpt = bookingRepository.findMaxSequenceByPrefix(prefix);
         
         int lastSequenceNumber = 0;
         if (lastSequenceOpt.isPresent()) {
             try {
-                // Pastikan nilai yang dikembalikan adalah angka, jika null atau kosong, akan tetap 0
                 String sequenceStr = lastSequenceOpt.get();
-                // Sequence seharusnya berupa string angka (misal: "001", "015")
                 if (sequenceStr != null && !sequenceStr.trim().isEmpty()) {
                     lastSequenceNumber = Integer.parseInt(sequenceStr.trim());
                 }
             } catch (NumberFormatException e) {
-                 // JIKA TERJADI ERROR DI SINI, berarti data di DB sudah corrupt.
-                 // Untuk sementara, kita log dan lanjut dengan sequence 0.
                  System.err.println("Error parsing sequence number: " + e.getMessage());
             }
         }
 
         int newSequence = lastSequenceNumber + 1;
-        String newSequenceStr = String.format("%03d", newSequence); // Format menjadi 001, 002, dst.
+        String newSequenceStr = String.format("%03d", newSequence); 
         
         return prefix + "-" + newSequenceStr;
     }
@@ -106,7 +98,6 @@ public class BookingService {
         BookingResponse response = BookingResponse.builder()
             .bookingCode(booking.getId()) 
             
-            // Flight Details
             .flightNumber(flight.getId())
             .originAirport(flight.getOriginAirportCode())
             .destinationAirport(flight.getDestinationAirportCode())
@@ -119,7 +110,7 @@ public class BookingService {
             .classType(classFlight.getClassType())
             .classFlightId(classFlight.getId())
             
-            .passengerCount(booking.getPassengerCount()) // Menggunakan hitungan dari repository
+            .passengerCount(booking.getPassengerCount()) 
             .contactEmail(booking.getContactEmail())
             .contactPhone(booking.getContactPhone())
             .totalPrice(calculatedTotalPrice)
@@ -144,30 +135,27 @@ public class BookingService {
 
     public BookingResponse createBooking(BookingRequest request) {
         Flight flight = flightRepository.findById(request.getFlightId())
-            .orElseThrow(() -> new RuntimeException("Flight not found"));
+            .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + request.getFlightId()));
 
         ClassFlight classFlight = classFlightRepository.findById(request.getClassFlight())
-            .orElseThrow(() -> new RuntimeException("ClassFlight not found"));
+            .orElseThrow(() -> new EntityNotFoundException("Flight class not found with ID: " + request.getClassFlight()));
 
-        // Ambil semua passenger
         List<Passenger> passengers = request.getPassengerId().stream()
             .map(id -> passengerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Passenger not found: " + id)))
+                .orElseThrow(() -> new EntityNotFoundException("Passenger not found with ID: " + id)))
             .collect(Collectors.toList());
 
         List<PassengerRequest> passengerList = request.getSeatPassanger();
 
-        // 🚫 Validasi: Passenger tidak boleh punya booking aktif di flight yang sama
         for (Passenger p : passengers) {
             boolean alreadyBookedSameFlight = p.getBookings().stream()
                 .anyMatch(b -> b.getFlight().getId().equals(flight.getId()) && Boolean.FALSE.equals(b.getIsDeleted()));
             if (alreadyBookedSameFlight) {
-                throw new IllegalStateException("Passenger " + p.getFullname() + " sudah memiliki booking di flight ini.");
+                throw new IllegalStateException("Passenger " + p.getFullname() + " already has an active booking on this flight.");
             }
         }
 
         String newBookingId = generateBookingCode(flight);
-        // 🧾 Buat booking baru
         Booking booking = Booking.builder()
             .id(newBookingId)
             .flight(flight)
@@ -188,12 +176,11 @@ public class BookingService {
     }
 
 public BookingResponse updateBooking(String bookingId, BookingRequest request) {
-        // 1. Fetch Booking lama (Wajib ada)
         Booking existing = bookingRepository.findById(bookingId)
             .orElseThrow(() -> new EntityNotFoundException("Booking not found with ID: " + bookingId));
 
         if (Boolean.TRUE.equals(existing.getIsDeleted())) {
-            throw new IllegalStateException("Cannot update deleted booking.");
+            throw new IllegalStateException("Cannot update a cancelled booking.");
         }
 
         // 2. Fetch data baru
@@ -201,24 +188,20 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
             .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + request.getFlightId()));
 
         ClassFlight newClassFlight = classFlightRepository.findById(request.getClassFlight())
-            .orElseThrow(() -> new EntityNotFoundException("ClassFlight not found with ID: " + request.getClassFlight()));
+            .orElseThrow(() -> new EntityNotFoundException("Flight class not found with ID: " + request.getClassFlight()));
 
-        // 3. Fetch list penumpang baru (Validasi semua ID ada)
-        // Gunakan Set<String> karena passenger ID di request adalah list of IDs
         List<Passenger> newPassengers = request.getPassengerId().stream()
             .map(id -> passengerRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Passenger not found with ID: " + id)))
             .collect(Collectors.toList());
 
-        // --- 4. VALIDASI BISNIS KRITIS ---
-        // Cek apakah ada penumpang baru yang sudah punya booking di flight BARU ini (kecuali booking yang sedang di-update)
         for (Passenger p : newPassengers) {
             boolean alreadyBookedSameFlight = p.getBookings().stream()
                 .anyMatch(b -> b.getFlight().getId().equals(newFlight.getId())
                     && !b.getId().equals(bookingId) // Abaikan booking ini
                     && Boolean.FALSE.equals(b.getIsDeleted()));
             if (alreadyBookedSameFlight) {
-                throw new IllegalStateException("Passenger " + p.getFullname() + " sudah punya booking di flight ini.");
+                throw new IllegalStateException("Passenger " + p.getFullname() + " already has an active booking on the new flight.");
             }
         }
         
@@ -228,22 +211,15 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
         List<Passenger> oldPassengers = existing.getPassengers();
         
         for (Passenger oldPassenger : oldPassengers) {
-            // Jika penumpang lama TIDAK ada di request baru (berarti dia dihapus dari booking)
             if (!newPassengerIdSet.contains(oldPassenger.getId())) {
-                // Hapus penugasan kursi penumpang ini dari Flight lama/baru
-                passengerService.unbookAllSeatsForFlight(oldPassenger, existing.getFlight()); // UNBOOK
+                passengerService.unbookAllSeatsForFlight(oldPassenger, existing.getFlight()); 
             }
         }
         existing.setFlight(newFlight);
         existing.setClassFlight(newClassFlight);
-        existing.setPassengers(newPassengers); // Ganti koleksi Passengers
+        existing.setPassengers(newPassengers); 
         existing.setPassengerCount(newPassengers.size());
         existing.setContactEmail(request.getContactEmail());
-        existing.setContactPhone(request.getContactPhone());
-        existing.setTotalPrice(newClassFlight.getPrice() * newPassengers.size());
-        existing.setUpdatedAt(LocalDateTime.now());
-
-        // 7. Simpan Booking
         bookingRepository.save(existing);
         
         passengerService.updateSeatAssignment(request.getSeatPassanger());
@@ -251,40 +227,47 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
         return convertToResponse(existing);
     }
 
-    public BookingResponse deleteBooking(String bookingId) {
+    public BookingResponse deleteBooking(String bookingId, boolean isFlightDeleted) {
         Booking booking = bookingRepository.findById(bookingId)
-            .orElseThrow(() -> new RuntimeException("Booking not found"));
-
+            .orElseThrow(() -> new RuntimeException("Deletion failed: Booking with ID " + bookingId + " not found."));
         if (Boolean.TRUE.equals(booking.getIsDeleted())) {
-            throw new IllegalStateException("Booking already deleted.");
-        }
-
-        if (booking.getStatus()==1 || booking.getStatus()==3) {
-            throw new IllegalStateException("Booking can not be deleted");
+            throw new IllegalStateException("Cancellation failed: Booking with ID " + bookingId + " is already deleted.");
         }
 
         Flight flight = booking.getFlight();
+        if (flight.getStatus() == 2) {
+           throw new IllegalStateException("Cannot cancel booking. The associated flight is currently in progress (in flight).");
+        }
+        if (flight.getStatus() == 3) {
+            throw new IllegalStateException("Cannot cancel booking. The associated flight has already finished.");
+        }
+        if (!isFlightDeleted) {
+            if (booking.getPassengers() != null) {
+                for (Passenger passenger : booking.getPassengers()) {
+                    List<Seat> seatsInFlight = seatRepository.findByPassengerAndClassFlight_Flight(passenger, flight);
 
-        for (Passenger passenger : booking.getPassengers()) {
-            List<Seat> seatsInFlight = seatRepository.findByPassengerAndClassFlight_Flight(passenger, flight);
-
-            for (Seat seat : seatsInFlight) {
-                seat.setPassenger(null);
-                seat.setIsBooked(false);
-                seatRepository.save(seat);
+                    for (Seat seat : seatsInFlight) {
+                        seat.setPassenger(null);
+                        seat.setIsBooked(false);
+                        seatRepository.save(seat);
+                    }
+                }
             }
         }
 
         booking.setIsDeleted(true);
         booking.setUpdatedAt(LocalDateTime.now());
         bookingRepository.save(booking);
-        return(convertToResponse(booking));
+        return convertToResponse(booking);
     }
 
     public void deleteFlightBooking(String flightId){
         for(Booking booking : bookingRepository.findAll()){
-            if(booking.getFlight().getId().equals(flightId)){
-                deleteBooking(booking.getId());
+            if(booking.getStatus()==1 || booking.getStatus()==3){
+                throw new IllegalStateException("Cannot delete flight: There are active paid or rescheduled bookings associated with flight ID " + flightId + ".");
+            }
+            if(booking.getFlight().getId().equals(flightId) && !booking.getIsDeleted()){
+                deleteBooking(booking.getId(), true);
             }
         }
     }
@@ -294,17 +277,14 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
         
         List<Booking> bookings = bookingRepository.findBookingsByCreationPeriodAndValidStatus(startDate, endDate); 
 
-        // 3. Agregasi Revenue per Flight (Mengatasi Error groupingBy)
         Map<String, Double> revenueByFlightMap = bookings.stream()
             .collect(Collectors.groupingBy(
                 booking -> booking.getFlight().getId(), 
                 Collectors.summingDouble(Booking::getTotalPrice)
             ));
             
-        // 4. Hitung Total Revenue, Top Flight, dan List untuk Chart
         double totalRevenue = revenueByFlightMap.values().stream().mapToDouble(Double::doubleValue).sum();
         
-        // Konversi Map entries ke List<FlightRevenueData> (Mengatasi Error Type Inference)
         List<FlightRevenue> revenueData = revenueByFlightMap.entrySet().stream()
             .map(entry -> new FlightRevenue(entry.getKey(), entry.getValue())) // Menggunakan Constructor DTO
             .collect(Collectors.toList()); // Menggunakan collect(Collectors.toList())

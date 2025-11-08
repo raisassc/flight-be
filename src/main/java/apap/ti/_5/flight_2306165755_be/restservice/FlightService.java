@@ -190,6 +190,7 @@ public class FlightService {
             }
 
         }
+        
     public FlightResponse updateFlight(String flightId, FlightAddRequest request) {
         
         Flight existingFlight = flightRepository.findById(flightId)
@@ -211,7 +212,7 @@ public class FlightService {
         existingFlight.setUpdatedAt(LocalDateTime.now());
 
         if (existingFlight.getStatus() == 1 && existingFlight.getDepartureTime().isAfter(oldDepartureTime)) {
-            existingFlight.setStatus(4); // Status 4: Delayed
+            existingFlight.setStatus(4); 
         }
         List<ClassFlightRequest> newClasses = new ArrayList<>();
         List<ClassFlightRequest> updateClasses = new ArrayList<>();
@@ -242,12 +243,10 @@ public class FlightService {
         if (existingFlight.getStatus() == 5 || existingFlight.getStatus() == 3) {
             throw new IllegalStateException("Penerbangan ini tidak dapat dibatalkan.");
         }
-        classFlightService.unbookAllSeats(flightId);
-        // 3. Terapkan Pembatalan pada Flight
-        existingFlight.setStatus(5);      // Status 5: Cancelled
-        existingFlight.setIsDeleted(true); // IsDeleted = true
+        // classFlightService.unbookAllSeats(flightId);
+        existingFlight.setStatus(5);  
+        existingFlight.setIsDeleted(true); 
         bookingService.deleteFlightBooking(flightId);
-        // 4. Simpan perubahan ke database
         Flight cancelledFlight = flightRepository.save(existingFlight);
 
         return convertToResponse(cancelledFlight);
