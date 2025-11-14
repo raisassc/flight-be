@@ -8,10 +8,11 @@ spring:
         enabled: true
 
   datasource:
-    url: jdbc:postgresql://localhost:35001/flight-dev
-    username: flight-dev
+    url: jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true
+    username: postgres.zbmdubyzznhuopvfpkhg
     password: CLI-825.2025X
     driver-class-name: org.postgresql.Driver
+
 
   jpa:
     hibernate:
