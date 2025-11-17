@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flight-be # Diubah dari sidatingapp-1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flight-be # Diubah dari sidatingapp-1
+  template:
+    metadata:
+      labels:
+        app: flight-be # Diubah dari sidatingapp-1
+    spec:
+      containers:
+        - name: springboot-container
+          image: raisassc/flight-2306165755--be:REPLACE_ME_TAG # Menggunakan nama image yang lebih relevan
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATABASE_URL_PROD
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config # Diubah dari sidatingapp-1-config
+                  key: DATABASE_URL_PROD
+            - name: DATABASE_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: flight-config # Diubah dari sidatingapp-1-config
+                  key: DATABASE_USERNAME
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flight-secret # Diubah dari sidatingapp-1-secret
+                  key: DATABASE_PASSWORD
+            - name: SERVER_PORT
+              value: "8080"
+            - name: SERVER_ADDRESS
+              value: "0.0.0.0"
+            # - name: CORS_ALLOWED_ORIGINS
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: flight-secret # Diubah dari sidatingapp-1-secret
+            #       key: CORS_ALLOWED_ORIGINS
