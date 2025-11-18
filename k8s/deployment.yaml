@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: springboot-container
-          image: raisassc/flight-2306165755-be:REPLACE_ME_TAG # Menggunakan nama image yang lebih relevan
+          image: raisassc/flight-2306165755-be:REPLACE_ME_TAG 
           ports:
             - containerPort: 8080
           env:
