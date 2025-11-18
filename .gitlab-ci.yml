@@ -56,8 +56,8 @@ deploy:
       printf "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: flight-config\n  namespace: default\ndata:\n  DATABASE_URL_PROD: \"%s\"\n  DATABASE_USERNAME: \"%s\"\n" \
       "$DATABASE_URL_PROD_1" "$DATABASE_USERNAME" > configmap.yaml
     - |
-      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: flight-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n" \
-      "$DATABASE_PASSWORD" > secret.yaml
+      printf "apiVersion: v1\nkind: Secret\nmetadata:\n  name: flight-secret\n  namespace: default\ntype: Opaque\nstringData:\n  DATABASE_PASSWORD: \"%s\"\n  CORS_ALLOWED_ORIGINS: \"%s\"\n" \
+      "$DATABASE_PASSWORD" "$CORS_ALLOWED_ORIGINS" > secret.yaml
     - sed "s|REPLACE_ME_TAG|$IMAGE_TAG|g" k8s/deployment.yaml > deployment.yaml
     - echo "Creating -> deployment.yaml, configmap.yaml, secret.yaml, service.yaml, ingress.yaml"
     - ssh $EC2_USER@$EC2_HOST "mkdir -p ~/app/flight-be/k8s"
