@@ -37,7 +37,7 @@ docker-push:
     - docker build -t $DOCKER_IMAGE_NAME:$IMAGE_TAG .
     - docker push $DOCKER_IMAGE_NAME:$IMAGE_TAG
   only:
-    - main
+    - feat/praktikum-9
 
 deploy:
   stage: deploy
@@ -68,4 +68,4 @@ deploy:
         sudo k3s kubectl rollout status deployment/flight-be -n default
       "
   only:
-    - main
+    - feat/praktikum-9
