@@ -8,12 +8,15 @@
 ![alt text](image-3.png)
 ![alt text](image-4.png)
 ![alt text](image-5.png)
+![alt text](image-8.png)
 
 2. 🌸 Pipeline CI/CD — Model Dasar
+![alt text](image-6.png)
 
 Pipeline CI/CD pertama adalah pipeline sederhana yang terdiri dari tiga tahapan inti, yaitu proses Build & Dockerize, Push to Registry, dan Deploy. Pada tahap Build & Dockerize, pipeline mengambil kode Spring Boot yang ada di repository, lalu melakukan proses build sehingga menghasilkan file JAR sekaligus membuat Docker Image berdasarkan Dockerfile. Tahap selanjutnya, Push to Registry, bertugas mengirim Docker Image yang telah berhasil dibuat ke Docker Registry seperti DockerHub sehingga image tersebut dapat ditarik oleh server deployment. Setelah itu, tahap Deploy dilakukan untuk menarik image terbaru dari registry dan menjalankannya di server target agar aplikasi dapat diakses. Pipeline model pertama ini cepat, ringan, dan cocok untuk proyek kecil atau percobaan awal, tetapi memiliki kelemahan karena tidak adanya proses testing maupun security scanning yang membuatnya kurang aman dan kurang andal untuk skala produksi.
 
 3. 🌸 Pipeline CI/CD — Model Improvement
+![alt text](image-7.png)
 
 Pipeline kedua adalah penyempurnaan dari pipeline pertama dengan menambahkan lebih banyak proses yang meningkatkan kualitas, keamanan, dan stabilitas aplikasi. Tahap awal pipeline ini adalah Source Code Check yang melakukan linting dan static analysis untuk mendeteksi masalah sedini mungkin. Setelah itu, tahap Build & Unit Test melakukan build aplikasi sekaligus menjalankan unit test dan integration test, memastikan bahwa fungsionalitas inti bekerja sebagaimana mestinya. Selanjutnya, pada tahap Dockerize & Security Scan, Docker Image dibuat dari aplikasi yang sudah lulus tes dan kemudian dipindai menggunakan alat keamanan seperti Trivy atau Clair untuk memastikan tidak ada kerentanan pada base image. Setelah image aman, image tersebut dikirim ke registry. Pipeline ini juga menjalankan tahapan Deploy to Staging/UAT untuk memastikan aplikasi dapat diuji secara end-to-end sebelum benar-benar masuk produksi. Proses pengujian lanjutan seperti E2E Test dan Performance Test memastikan pengalaman pengguna dan performa aplikasi stabil. Tahap terakhir adalah manual approval sebagai gerbang pengamanan sebelum masuk ke produksi. Pipeline ini menerapkan prinsip “Shift Left” dan menghasilkan rilis yang lebih aman dan terkontrol.
 
