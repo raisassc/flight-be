@@ -1,0 +1,83 @@
+package apap.ti._5.flight_2306165755_be.restservice;
+
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import apap.ti._5.flight_2306165755_be.restdto.request.topup.TopUpRequestDTO;
+import apap.ti._5.flight_2306165755_be.restdto.response.UserTopUpResponse;
+import jakarta.servlet.http.HttpServletRequest;
+
+@Service
+public class ExternalApiService {
+
+    @Autowired
+    private RestTemplate restTemplate;
+
+    @Value("${EXTERNAL_ACCOMODATION_BE_URL}")
+    private String accommodationBaseUrl; 
+
+    // @Value("${external.service.passkey}") 
+    // private String internalPasskey; 
+
+    private static final String TOP_UP_ENDPOINT = "/api/customers/{id}/balance";
+
+    private HttpHeaders createHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        
+        // headers.set("X-Internal-Passkey", internalPasskey);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attributes != null) {
+            HttpServletRequest request = attributes.getRequest();
+            String authHeader = request.getHeader("Authorization");
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                headers.set("Authorization", authHeader);
+            }
+        }
+        return headers;
+    }
+
+
+    public UserTopUpResponse executeTopUp(UUID customerId, Long amount) {
+        
+        String url = accommodationBaseUrl + TOP_UP_ENDPOINT.replace("{id}", customerId.toString());
+        TopUpRequestDTO requestBody = new TopUpRequestDTO(amount);
+        
+        HttpEntity<TopUpRequestDTO> entity = new HttpEntity<>(requestBody, createHeaders());
+        
+        try {
+            ResponseEntity<UserTopUpResponse> response = restTemplate.exchange(
+                url, 
+                HttpMethod.PUT, 
+                entity, 
+                UserTopUpResponse.class
+            );
+
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                return response.getBody();
+            } else {
+                return null;
+            }
+
+        } catch (HttpClientErrorException e) {
+            System.err.println("HTTP Client Error during Top-up: " + e.getRawStatusCode() + " - " + e.getResponseBodyAsString());
+            return null;
+        } catch (Exception e) {
+            System.err.println("General Error during Top-up: " + e.getMessage());
+            return null;
+        }
+    }
+}

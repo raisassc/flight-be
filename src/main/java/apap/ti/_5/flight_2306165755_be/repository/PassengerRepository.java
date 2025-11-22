@@ -8,6 +8,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import apap.ti._5.flight_2306165755_be.model.Passenger;
 
 public interface PassengerRepository extends JpaRepository<Passenger, UUID>{
-    Optional<Passenger> findById(UUID id);
-    
+    Optional<Passenger> findById(UUID id);   
 }

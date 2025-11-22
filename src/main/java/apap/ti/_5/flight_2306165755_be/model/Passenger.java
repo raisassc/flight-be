@@ -19,7 +19,6 @@ public class Passenger {
     @Column(name = "id")
     private UUID id;
 
-    // ⬇️ Many-to-Many balik ke Booking
     @ManyToMany(mappedBy = "passengers")
     private List<Booking> bookings;
 

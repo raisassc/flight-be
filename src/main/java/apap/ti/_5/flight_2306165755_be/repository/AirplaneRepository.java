@@ -38,8 +38,4 @@ public interface AirplaneRepository extends JpaRepository<Airplane, String> {
         @Param("airlineId") String airlineId,
         @Param("status") String status
     );
-
-
-
-
 }
