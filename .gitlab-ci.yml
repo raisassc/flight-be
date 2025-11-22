@@ -22,7 +22,9 @@ build:
       - k8s/service.yaml
       - k8s/ingress.yaml
     expire_in: 1 hour
-
+  only:
+    - feat/praktikum-9
+    
 docker-push:
   stage: docker-push
   image: docker:24
