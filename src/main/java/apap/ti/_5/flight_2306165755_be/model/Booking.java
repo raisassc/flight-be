@@ -39,7 +39,6 @@ public class Booking {
     @Column
     private Float totalPrice;
 
-    // ⬇️ Many-to-Many dengan Passenger
     @ManyToMany
     @JoinTable(
         name = "booking_passenger",
