@@ -1,7 +1,14 @@
+server:
+  port: 8080
+
 spring:
-  config:
-    import: optional:file:env[.properties]
   datasource:
-    url: ${DATABASE_URL_DEV}
-    username: ${DEV_USERNAME}
-    password: ${DEV_PASSWORD}
+    url: ${DATABASE_URL_PROD}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true

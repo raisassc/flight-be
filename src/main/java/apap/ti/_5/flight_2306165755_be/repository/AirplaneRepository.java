@@ -16,8 +16,7 @@ public interface AirplaneRepository extends JpaRepository<Airplane, String> {
     Optional<Airplane> findByIdAndIsDeletedIsFalse(String id);
 
     @Query(value = """
-        SELECT a.* 
-        FROM airplanes a
+        SELECT a.* FROM airplanes a
         JOIN airlines al ON al.id = a.airline_id
         WHERE 
             (:keyword IS NULL 
@@ -28,14 +27,16 @@ public interface AirplaneRepository extends JpaRepository<Airplane, String> {
             AND (:airlineId IS NULL OR a.airline_id = :airlineId)
             AND (
                 :status IS NULL 
-                OR CAST(:status AS text) = 'All'
-                OR (CAST(:status AS text) = 'Active only' AND a.is_deleted = false)
+                OR :status = 'All'
+                OR (:status = 'Active' AND a.is_deleted = false)
+                OR (:status = 'Cancelled' AND a.is_deleted = true)
             )
     """, nativeQuery = true)
     List<Airplane> findFilteredAirplanes(
-        @Param("keyword") String keyword,
-        @Param("year") Integer year,
-        @Param("airlineId") String airlineId,
-        @Param("status") String status
+            @Param("keyword") String keyword,
+            @Param("year") Integer year,
+            @Param("airlineId") String airlineId,
+            @Param("status") String status
     );
+
 }

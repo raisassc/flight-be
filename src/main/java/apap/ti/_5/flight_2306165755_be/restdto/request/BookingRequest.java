@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder(toBuilder = true)
 public class BookingRequest {
-    private String id;
+    private UUID id;
     private String flightId;
     private Integer classFlight;
     private String contactEmail; 

@@ -8,16 +8,18 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import apap.ti._5.flight_2306165755_be.model.Booking;
+import apap.ti._5.flight_2306165755_be.model.Flight;
 import apap.ti._5.flight_2306165755_be.restdto.response.BookingResponse;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-public interface BookingRepository extends JpaRepository<Booking, String>{
+public interface BookingRepository extends JpaRepository<Booking, UUID>{
 
-    @Query(value = "SELECT MAX(SUBSTRING(b.id, LENGTH(:prefix) + 2, 3)) " + // +2 karena ada '-' di antara prefix dan sequence
+    @Query(value = "SELECT MAX(SUBSTRING(b.ticketNumber, LENGTH(:prefix) + 2, 3)) " + // +2 karena ada '-' di antara prefix dan sequence
                    "FROM bookings b " +
-                   "WHERE b.id LIKE CONCAT(:prefix, '-%')",
+                   "WHERE b.ticketNumber LIKE CONCAT(:prefix, '-%')",
            nativeQuery = true)
     Optional<String> findMaxSequenceByPrefix(@Param("prefix") String prefix);
 
@@ -30,4 +32,10 @@ public interface BookingRepository extends JpaRepository<Booking, String>{
         @Param("startDate") LocalDateTime startDate,
         @Param("endDate") LocalDateTime endDate
     );
+    long countByFlightAndStatus(Flight flight, int status);
+    
+    @Query("SELECT COUNT(b) FROM Booking b WHERE b.flight = :flight AND b.status = :status AND b.contactEmail = :customerId AND b.isDeleted = false")
+    long countByFlightAndStatusAndCustomer(@Param("flight") Flight flight, @Param("status") int status, @Param("customerId") String customerId);
+
+    List<Booking> findByUserId(UUID userId);
 }

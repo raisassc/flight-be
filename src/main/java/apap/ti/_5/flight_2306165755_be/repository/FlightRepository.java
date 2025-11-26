@@ -24,4 +24,5 @@ public interface FlightRepository extends JpaRepository<Flight, String>{
                    "WHERE f.id LIKE CONCAT(:airplaneId, '-%')", 
            nativeQuery = true)
     Optional<String> findMaxSequenceByAirplaneId(@Param("airplaneId") String airplaneId);
+    List<Flight> findAllByIsDeletedFalse();
 }

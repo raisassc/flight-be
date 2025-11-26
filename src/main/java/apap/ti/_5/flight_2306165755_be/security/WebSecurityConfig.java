@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -26,6 +27,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
 public class WebSecurityConfig {
 
     @Value("${CORS_ALLOWED_ORIGINS}")
@@ -43,15 +45,28 @@ public class WebSecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource())) // ✅ aktifkan CORS
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/profile/create").permitAll()
-                .requestMatchers("/api/profile").hasAuthority("Admin")
-                .requestMatchers("/api/profile/delete/**").hasAuthority("Admin")
-                .requestMatchers("/api/profile/**").hasAnyAuthority("Admin", "User")
-                .requestMatchers("/api/posts/**").hasAnyAuthority("Admin", "User")
-                .requestMatchers("/api/replies/**").hasAnyAuthority("Admin", "User")
-                .anyRequest().authenticated()
-            )
+            .requestMatchers("/api/home").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/airplanes/all").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/airplanes/create").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/airplanes/*/delete").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/flights/all").hasAnyAuthority("CUSTOMER", "SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/flights/*").hasAnyAuthority("CUSTOMER", "SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/flights/create").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/flights/*/update").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/flight/*/delete").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
+            .requestMatchers("/api/flights/reminder").permitAll()
+            .requestMatchers("/api/bookings").hasAnyAuthority("CUSTOMER","SUPERADMIN","FLIGHT_AIRLINE")
+            .requestMatchers("/api/bookings/*").hasAnyAuthority("CUSTOMER","SUPERADMIN")
+            .requestMatchers("/api/bookings/create").hasAnyAuthority("CUSTOMER","SUPERADMIN")
+            .requestMatchers("/api/bookings/*/update").hasAnyAuthority("CUSTOMER","SUPERADMIN")
+            .requestMatchers("/api/top-up").hasAnyAuthority("CUSTOMER","SUPERADMIN")
+            .requestMatchers("/api/top-up/**").hasAnyAuthority("CUSTOMER","SUPERADMIN")
+            .requestMatchers("/api/payment-methods").hasAnyAuthority("SUPERADMIN")
+            .requestMatchers("/api/payment-methods/**").hasAnyAuthority("SUPERADMIN")
+            .requestMatchers("/api/passengers/**").permitAll()
+            .requestMatchers("/api/class-flight/**").permitAll()
+            .anyRequest().authenticated()
+        )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(jwtTokenFilter, UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(e -> e
@@ -65,7 +80,6 @@ public class WebSecurityConfig {
         return http.build();
     }
 
-    // ✅ Konfigurasi CORS yang mengizinkan akses dari frontend Vite
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

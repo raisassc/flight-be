@@ -33,7 +33,6 @@ public class FlightAddRequest {
     private int baggageAllowance;
     private List<String> facilities;
 
-
     private String originAirport;
 
     @NotBlank(message = "Destination Airport wajib diisi")
@@ -49,7 +48,7 @@ public class FlightAddRequest {
     @AssertTrue(message = "Origin dan Destination Airport tidak boleh sama")
     public boolean isAirportDifferent() {
         if (originAirport == null || destinationAirport == null) {
-            return true; // Validasi @NotBlank/NotNull sudah menangani null
+            return true; 
         }
         return !originAirport.equalsIgnoreCase(destinationAirport);
     }

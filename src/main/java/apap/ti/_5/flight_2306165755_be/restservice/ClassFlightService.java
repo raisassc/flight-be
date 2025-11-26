@@ -28,9 +28,7 @@ public class ClassFlightService {
     private final ClassFlightRepository classFlightRepository;
     private final SeatRepository seatRepository;
     private final SeatService seatService;
-    /**
-     * Helper method untuk mengelola entitas Seat saat seatCapacity ClassFlight berubah.
-     */
+    
     private void manageSeats(ClassFlight classFlight, int newCapacity, String flightId) {
         int bookedSeatCount = seatRepository.countByClassFlightAndIsBookedTrue(classFlight);
         int currentCapacity = classFlight.getSeatCapacity();

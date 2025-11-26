@@ -8,17 +8,18 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder(toBuilder=true)
 public class BookingResponse {
-    private String bookingCode;
+    private UUID bookingCode;
     private String flightNumber;
     private String originAirport;
     private String destinationAirport;
-
+    private String ticketNumber;
     private LocalDateTime departureTime;
     private LocalDateTime arrivalTime;
     private String terminal;

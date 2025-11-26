@@ -29,6 +29,7 @@ import apap.ti._5.flight_2306165755_be.restdto.request.BookingRequest;
 import apap.ti._5.flight_2306165755_be.restdto.request.PassengerRequest;
 import apap.ti._5.flight_2306165755_be.restdto.response.BookingResponse;
 import apap.ti._5.flight_2306165755_be.restdto.response.PassengerResponse;
+import apap.ti._5.flight_2306165755_be.security.jwt.JwtUtils;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import apap.ti._5.flight_2306165755_be.restdto.response.BookingStatistic;
@@ -43,6 +44,8 @@ public class BookingService {
     private final PassengerRepository passengerRepository;
     private final PassengerService passengerService;
     private final SeatRepository seatRepository;
+    private final JwtUtils jwtUtils;
+    private final RoleService roleService;
     public int todaysBooking(){
         List<Booking> todaysBooking = bookingRepository.findAllByDate(LocalDate.now());
         return todaysBooking.size();
@@ -57,6 +60,19 @@ public class BookingService {
             default: return "Unknown";
         }
     }
+
+    public Integer mapStringToStatus(String status) {
+        if (status == null) return null;
+
+        switch (status.toLowerCase()) {
+            case "unpaid": return 0;
+            case "paid": return 1;
+            case "cancelled": return 2;
+            case "rescheduled": return 3;
+            default: return null;
+        }
+    }
+
 
     public synchronized String generateBookingCode(Flight flight) {
         String flightId = flight.getId();
@@ -97,7 +113,6 @@ public class BookingService {
 
         BookingResponse response = BookingResponse.builder()
             .bookingCode(booking.getId()) 
-            
             .flightNumber(flight.getId())
             .originAirport(flight.getOriginAirportCode())
             .destinationAirport(flight.getDestinationAirportCode())
@@ -106,10 +121,9 @@ public class BookingService {
             .terminal(flight.getTerminal())
             .gate(flight.getGate())
             .baggageAllowance(flight.getBaggageAllowance())
-
             .classType(classFlight.getClassType())
             .classFlightId(classFlight.getId())
-            
+            .ticketNumber(booking.getTicketNumber())
             .passengerCount(booking.getPassengerCount()) 
             .contactEmail(booking.getContactEmail())
             .contactPhone(booking.getContactPhone())
@@ -128,23 +142,63 @@ public class BookingService {
         return bookings.stream().map(this::convertToResponse).toList();
     }
 
-    public BookingResponse getBookingById(String id){
+    public List<BookingResponse> getFilteredBookings(
+        String flightNumber,
+        String status,
+        String searchQuery
+    ) {
+        List<Booking> bookings = bookingRepository.findAll();
+        String token = jwtUtils.getTokenFromContext();
+        if(roleService.isCustomer(token)){
+            bookings = bookingRepository.findByUserId(jwtUtils.getIdFromJwtToken(token));
+        }
+        Integer statusInt = mapStringToStatus(status);
+
+        return bookings.stream()
+            .filter(b -> flightNumber == null || 
+                b.getFlight().getId().toLowerCase().contains(flightNumber.toLowerCase())
+            )
+            .filter(b -> statusInt == null || 
+                b.getStatus() == statusInt
+            )
+            .filter(b -> searchQuery == null ||
+                b.getContactEmail().toLowerCase().contains(searchQuery.toLowerCase()) ||
+                b.getId().toString().contains(searchQuery.toLowerCase())
+            )
+            .map(this::convertToResponse)
+            .toList();
+    }
+
+
+    public BookingResponse getBookingById(UUID id){
         return convertToResponse(bookingRepository.findById(id).orElse(null));
 
     }
 
     public BookingResponse createBooking(BookingRequest request) {
+        String token = jwtUtils.getTokenFromContext();
+        if (token == null) {
+            throw new RuntimeException("Authorization token not found. User not authenticated.");
+        }
         Flight flight = flightRepository.findById(request.getFlightId())
             .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + request.getFlightId()));
 
         ClassFlight classFlight = classFlightRepository.findById(request.getClassFlight())
             .orElseThrow(() -> new EntityNotFoundException("Flight class not found with ID: " + request.getClassFlight()));
-
+        
+        if(flight.getStatus()!=1){
+            throw new IllegalStateException("Only flight scheduled that can be booked");
+        }
         List<Passenger> passengers = request.getPassengerId().stream()
             .map(id -> passengerRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Passenger not found with ID: " + id)))
             .collect(Collectors.toList());
-
+        if (passengers.size() > 10) {
+            throw new IllegalStateException("Maximum passenger count is 10.");
+        }
+        if (passengers.size() > classFlight.getAvailableSeats()) {
+            throw new IllegalStateException("Not enough available seats for this class.");
+        }
         List<PassengerRequest> passengerList = request.getSeatPassanger();
 
         for (Passenger p : passengers) {
@@ -154,11 +208,12 @@ public class BookingService {
                 throw new IllegalStateException("Passenger " + p.getFullname() + " already has an active booking on this flight.");
             }
         }
-
-        String newBookingId = generateBookingCode(flight);
+        String ticketNumber = generateBookingCode(flight);
         Booking booking = Booking.builder()
-            .id(newBookingId)
+            .userId(jwtUtils.getIdFromJwtToken(token))
+            .id(UUID.randomUUID())
             .flight(flight)
+            .ticketNumber(ticketNumber)
             .classFlight(classFlight)
             .contactEmail(request.getContactEmail())
             .contactPhone(request.getContactPhone())
@@ -168,14 +223,12 @@ public class BookingService {
             .isDeleted(false)
             .passengers(passengers)
             .build();
-        
-
         bookingRepository.save(booking);
         passengerService.updateSeatAssignment(passengerList);
         return convertToResponse(booking);
     }
 
-public BookingResponse updateBooking(String bookingId, BookingRequest request) {
+    public BookingResponse updateBooking(UUID bookingId, BookingRequest request) {
         Booking existing = bookingRepository.findById(bookingId)
             .orElseThrow(() -> new EntityNotFoundException("Booking not found with ID: " + bookingId));
 
@@ -183,9 +236,11 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
             throw new IllegalStateException("Cannot update a cancelled booking.");
         }
 
-        // 2. Fetch data baru
         Flight newFlight = flightRepository.findById(request.getFlightId())
             .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + request.getFlightId()));
+        if(newFlight.getStatus()!=1 || newFlight.getStatus()!=4){
+            throw new IllegalStateException("Cannot update a rescheduled, in flight, and finished booking.");
+        }
 
         ClassFlight newClassFlight = classFlightRepository.findById(request.getClassFlight())
             .orElseThrow(() -> new EntityNotFoundException("Flight class not found with ID: " + request.getClassFlight()));
@@ -207,7 +262,6 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
         
         Set<UUID> newPassengerIdSet = newPassengers.stream().map(Passenger::getId).collect(Collectors.toSet());
         
-        // Dapatkan penumpang lama di booking ini
         List<Passenger> oldPassengers = existing.getPassengers();
         
         for (Passenger oldPassenger : oldPassengers) {
@@ -227,11 +281,14 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
         return convertToResponse(existing);
     }
 
-    public BookingResponse deleteBooking(String bookingId, boolean isFlightDeleted) {
+    public BookingResponse deleteBooking(UUID bookingId, boolean isFlightDeleted) {
         Booking booking = bookingRepository.findById(bookingId)
             .orElseThrow(() -> new RuntimeException("Deletion failed: Booking with ID " + bookingId + " not found."));
         if (Boolean.TRUE.equals(booking.getIsDeleted())) {
             throw new IllegalStateException("Cancellation failed: Booking with ID " + bookingId + " is already deleted.");
+        }
+        if(booking.getStatus()==3){
+            throw new IllegalStateException("Booking with resheduled status can not be cancelled.");
         }
 
         Flight flight = booking.getFlight();
@@ -271,6 +328,7 @@ public BookingResponse updateBooking(String bookingId, BookingRequest request) {
             }
         }
     }
+
     public BookingStatistic getBookingStatistics(int month, int year) {
         LocalDateTime startDate = LocalDateTime.of(year, month, 1, 0, 0);
         LocalDateTime endDate = startDate.plusMonths(1).minusNanos(1);

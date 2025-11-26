@@ -63,10 +63,30 @@ public class AirplaneService {
         return response;
     }
 
-    public List<AirplaneResponse> getAllAirplane(String keyword, Integer year, String airlineId, String status){
-        List<Airplane> airplaneLists = airplaneRepository.findFilteredAirplanes(keyword, year, airlineId, status);
-        return airplaneLists.stream().map(this::convertToResponse).collect(Collectors.toList());
+    public List<AirplaneResponse> getAllAirplane(String keyword, Integer year, String airlineId, String status) {
+        if (status != null) {
+            status = status.trim();
+            if (status.equalsIgnoreCase("Active only")) {
+                status = "Active";
+            } else if (status.equalsIgnoreCase("Cancelled only")) {
+                status = "Cancelled";
+            } else if (status.equalsIgnoreCase("All status") || status.equalsIgnoreCase("All")) {
+                status = "All";
+            }
+        }
+
+        List<Airplane> airplaneLists = airplaneRepository.findFilteredAirplanes(
+                keyword,
+                year,
+                airlineId,
+                status
+        );
+
+        return airplaneLists.stream()
+                .map(this::convertToResponse)
+                .toList();
     }
+
 
     public AirplaneResponse createAirplane(AirplaneRequest request){
         Airline airline = airlineRepository.findAllById(request.getAirlineId());

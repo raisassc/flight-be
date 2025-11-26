@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,6 +35,7 @@ public class TopUpController {
     
     private final TopUpService topUpService;
 
+    @PreAuthorize("hasAuthority('CUSTOMER')")
     @PostMapping("/create")
     public ResponseEntity<BaseResponse<TopUpResponse>> createTopUp(
             @Valid @RequestBody CreateTopUp request, 
@@ -81,6 +83,7 @@ public class TopUpController {
         }
     }
 
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
     @PutMapping("/update-status/{id}")
     public ResponseEntity<BaseResponse<TopUpResponse>> updateStatus(
             @PathVariable("id") UUID id, 
@@ -129,6 +132,7 @@ public class TopUpController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'CUSTOMER')")
     @GetMapping("/")
     public ResponseEntity<BaseResponse<List<TopUpResponse>>> getAllTopUps() {
         var baseResponse = new BaseResponse<List<TopUpResponse>>();
@@ -148,7 +152,8 @@ public class TopUpController {
             return new ResponseEntity<>(baseResponse, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-    
+
+    @PreAuthorize("hasAuthority('CUSTOMER')")
     @GetMapping("/history/{id}")
     public ResponseEntity<BaseResponse<List<TopUpResponse>>> getCustomerHistory(
             @PathVariable("id") UUID customerId) {
@@ -164,6 +169,7 @@ public class TopUpController {
         return new ResponseEntity<>(baseResponse, HttpStatus.OK);
     }
     
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
     @GetMapping("/{id}")
     public ResponseEntity<BaseResponse<TopUpResponse>> getTransactionById(@PathVariable("id") UUID id) {
         var baseResponse = new BaseResponse<TopUpResponse>();
@@ -184,7 +190,8 @@ public class TopUpController {
             return new ResponseEntity<>(baseResponse, HttpStatus.NOT_FOUND);
         }
     }
-    
+
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<BaseResponse<String>> softDeleteTransaction(@PathVariable("id") UUID id) {
         var baseResponse = new BaseResponse<String>();

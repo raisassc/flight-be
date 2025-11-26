@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.boot.autoconfigure.graphql.GraphQlProperties.Http;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,7 +33,8 @@ import lombok.RequiredArgsConstructor;
 public class AirplaneController {
     private final AirplaneService airplaneService;
 
-    @GetMapping("/airplane")
+    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'FLIGHT_AIRLINE')")
+    @GetMapping("/airplanes/all")
     public ResponseEntity<BaseResponse<List<AirplaneResponse>>> getAllAirplane(
         @RequestParam(value = "keyword", required = false) String keyword,
         @RequestParam(value = "year", required = false) Integer year,
@@ -47,7 +49,8 @@ public class AirplaneController {
         return new ResponseEntity<>(baseResponse, HttpStatus.OK);
     }
 
-    @PostMapping("/airplane/create")
+    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'FLIGHT_AIRLINE')")
+    @PostMapping("/airplanes/create")
     public ResponseEntity<BaseResponse<AirplaneResponse>> createAirplane(@Valid @RequestBody AirplaneRequest request, BindingResult bindingResult){
         var baseResponse = new BaseResponse<AirplaneResponse>();
         if (bindingResult.hasFieldErrors()) {
@@ -80,7 +83,8 @@ public class AirplaneController {
         return new ResponseEntity<>(baseResponse, HttpStatus.CREATED);
     }
 
-    @DeleteMapping("/airplane/delete/{id}")
+    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'FLIGHT_AIRLINE')")
+    @DeleteMapping("/airplanes/{id}/delete")
     public ResponseEntity<BaseResponse<AirplaneResponse>> deactivateAirplane(
     @PathVariable String id){
 

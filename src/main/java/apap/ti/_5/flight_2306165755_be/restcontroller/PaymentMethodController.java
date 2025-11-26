@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,6 +34,7 @@ public class PaymentMethodController {
     
     private final PaymentMethodService paymentMethodService;
 
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
     @GetMapping
     public ResponseEntity<BaseResponse<List<PaymentMethodResponse>>> getAllPaymentMethods() {
         var baseResponse = new BaseResponse<List<PaymentMethodResponse>>();
@@ -45,8 +47,36 @@ public class PaymentMethodController {
         baseResponse.setTimestamp(new Date());
         return new ResponseEntity<>(baseResponse, HttpStatus.OK);
     }
+
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
+    @GetMapping("/{id}")
+    public ResponseEntity<BaseResponse<PaymentMethodResponse>> getPaymentMethodById(@PathVariable("id") UUID id) {
+        var baseResponse = new BaseResponse<PaymentMethodResponse>();
+        
+        try {
+            PaymentMethodResponse method = paymentMethodService.getPaymentMethodById(id);
+            
+            baseResponse.setStatus(HttpStatus.OK.value());
+            baseResponse.setData(method);
+            baseResponse.setMessage("Payment method retrieved successfully");
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.OK);
+
+        } catch (NoSuchElementException e) {
+            baseResponse.setStatus(HttpStatus.NOT_FOUND.value());
+            baseResponse.setMessage("Retrieval failed: " + e.getMessage());
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.NOT_FOUND);
+
+        } catch (Exception e) {
+            baseResponse.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            baseResponse.setMessage("An unexpected error occurred during retrieval: " + e.getMessage());
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
     
-    // --- 2. CREATE PAYMENT METHOD (Superadmin) ---
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
     @PostMapping("/create")
     public ResponseEntity<BaseResponse<PaymentMethodResponse>> createPaymentMethod(
             @Valid @RequestBody CreatePaymentMethodReuqest request, 
@@ -82,7 +112,7 @@ public class PaymentMethodController {
         }
     }
     
-    // --- 3. UPDATE PAYMENT METHOD STATUS (Superadmin) ---
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
     @PutMapping("/update-status/{id}")
     public ResponseEntity<BaseResponse<PaymentMethodResponse>> updateStatus(
             @PathVariable("id") UUID id, 
@@ -125,7 +155,7 @@ public class PaymentMethodController {
         }
     }
     
-    // --- 4. SOFT DELETE PAYMENT METHOD (Superadmin) ---
+    @PreAuthorize("hasAuthority('SUPERADMIN')")
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<BaseResponse<String>> softDeletePaymentMethod(@PathVariable("id") UUID id) {
         var baseResponse = new BaseResponse<String>();

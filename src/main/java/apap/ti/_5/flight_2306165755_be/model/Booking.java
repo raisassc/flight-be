@@ -2,6 +2,8 @@ package apap.ti._5.flight_2306165755_be.model;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
+
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -14,7 +16,7 @@ import lombok.*;
 public class Booking {
     @Id
     @Column(name = "id")
-    private String id;
+    private UUID id;
 
     @ManyToOne
     @JoinColumn(name = "flight_id", referencedColumnName = "id")
@@ -28,6 +30,9 @@ public class Booking {
     private String contactEmail;
 
     @Column
+    private UUID userId;
+
+    @Column
     private String contactPhone;
 
     @Column
@@ -38,6 +43,9 @@ public class Booking {
 
     @Column
     private Float totalPrice;
+
+    @Column
+    private String ticketNumber;
 
     @ManyToMany
     @JoinTable(

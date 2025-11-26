@@ -4,9 +4,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
-import apap.ti._5.flight_2306165755_be.model.Passenger;
 import apap.ti._5.flight_2306165755_be.model.Seat;
-import apap.ti._5.flight_2306165755_be.repository.SeatRepository;
 import apap.ti._5.flight_2306165755_be.restdto.response.SeatResponse;
 import lombok.RequiredArgsConstructor;
 

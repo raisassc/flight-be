@@ -2,9 +2,11 @@ package apap.ti._5.flight_2306165755_be.restcontroller;
 
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,11 +33,22 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BookingController {
     private final BookingService bookingService;
-    
+
+    @PreAuthorize("hasAnyAuthority('CUSTOMER','SUPERADMIN','FLIGHT_AIRLINE')")
     @GetMapping("/bookings")
-    public ResponseEntity<BaseResponse<List<BookingResponse>>> getAllBookings(){
+     public ResponseEntity<BaseResponse<List<BookingResponse>>> getAllBookings(
+        @RequestParam(required = false) String flightNumber,
+        @RequestParam(required = false) String status,
+        @RequestParam(required = false) String searchQuery
+    ){
         var baseResponse = new BaseResponse<List<BookingResponse>>();
-        List<BookingResponse> bookings = bookingService.getAllBooking();
+
+        List<BookingResponse> bookings = bookingService.getFilteredBookings(
+            flightNumber, 
+            status, 
+            searchQuery
+        );
+        
         baseResponse.setStatus(HttpStatus.OK.value());
         baseResponse.setData(bookings);
         baseResponse.setMessage("Bookings retrieved successfully");
@@ -44,8 +57,9 @@ public class BookingController {
 
     }
 
+    @PreAuthorize("hasAnyAuthority('CUSTOMER','SUPERADMIN')")
     @GetMapping("/bookings/{id}")
-    public ResponseEntity<BaseResponse<BookingResponse>> getBooking(@PathVariable ("id") String id){
+    public ResponseEntity<BaseResponse<BookingResponse>> getBooking(@PathVariable ("id") UUID id){
         var baseResponse = new BaseResponse<BookingResponse>();
         BookingResponse booking = bookingService.getBookingById(id);
         
@@ -63,6 +77,7 @@ public class BookingController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('CUSTOMER','SUPERADMIN')")
     @PostMapping("/bookings/create")
     public ResponseEntity<BaseResponse<BookingResponse>> createAirplane(@Valid @RequestBody BookingRequest request, BindingResult bindingResult){
         var baseResponse = new BaseResponse<BookingResponse>();
@@ -115,9 +130,9 @@ public class BookingController {
         }
     }
 
-    // 2. UPDATE BOOKING
-    @PutMapping("/bookings/update/{id}")
-    public ResponseEntity<BaseResponse<BookingResponse>> updateBooking(@PathVariable("id") String id, @Valid @RequestBody BookingRequest request, BindingResult bindingResult) {
+    @PreAuthorize("hasAnyAuthority('CUSTOMER','SUPERADMIN')")
+    @PutMapping("/bookings/{id}/update")
+    public ResponseEntity<BaseResponse<BookingResponse>> updateBooking(@PathVariable("id") UUID id, @Valid @RequestBody BookingRequest request, BindingResult bindingResult) {
         var baseResponse = new BaseResponse<BookingResponse>();
         
         // 1. Validation Error (400 Bad Request)
@@ -168,40 +183,31 @@ public class BookingController {
         }
     }
     
-    // 3. DELETE BOOKING (Soft Delete)
-    @DeleteMapping("/bookings/delete/{id}")
-    public ResponseEntity<BaseResponse<String>> deleteBooking(@PathVariable("id") String id) {
+    @PreAuthorize("hasAnyAuthority('CUSTOMER','SUPERADMIN')")
+    @DeleteMapping("/bookings/{id}/delete")
+    public ResponseEntity<BaseResponse<String>> deleteBooking(@PathVariable("id") UUID id) {
         var baseResponse = new BaseResponse<String>();
 
         try {
-            // Panggil Service Layer
-            // isFlightDeleted = false karena kita menghapus booking secara independen
             BookingResponse deletedBooking = bookingService.deleteBooking(id, false); 
-            
-            // 1. Success (200 OK)
             baseResponse.setStatus(HttpStatus.OK.value());
             baseResponse.setMessage("Booking with code " + deletedBooking.getBookingCode() + " successfully cancelled (soft deleted).");
             baseResponse.setTimestamp(new Date());
             return new ResponseEntity<>(baseResponse, HttpStatus.OK);
             
         } catch (IllegalStateException e) {
-            // 2. Business Logic Error (400 Bad Request - e.g., Booking already deleted, Flight in progress/finished)
             baseResponse.setStatus(HttpStatus.BAD_REQUEST.value());
             baseResponse.setMessage(e.getMessage());
             baseResponse.setTimestamp(new Date());
             return new ResponseEntity<>(baseResponse, HttpStatus.BAD_REQUEST); // 400
             
         } catch (RuntimeException e) {
-            // 3. Resource Not Found (404 Not Found - Booking ID not found. Catching RuntimeException for the orElseThrow in service layer)
-            // Note: Idealnya, service layer menggunakan custom exception atau EntityNotFoundException.
-            // Karena service menggunakan RuntimeException("Deletion failed... not found."), kita tangkap sebagai 404.
             baseResponse.setStatus(HttpStatus.NOT_FOUND.value());
             baseResponse.setMessage(e.getMessage());
             baseResponse.setTimestamp(new Date());
             return new ResponseEntity<>(baseResponse, HttpStatus.NOT_FOUND); // 404
             
         } catch (Exception e) {
-            // 4. General/Unexpected Error (500 Internal Server Error)
             baseResponse.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
             baseResponse.setMessage("An unexpected error occurred during booking cancellation: " + e.getMessage());
             baseResponse.setTimestamp(new Date());

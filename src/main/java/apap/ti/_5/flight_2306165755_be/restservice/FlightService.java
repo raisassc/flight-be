@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -23,6 +24,7 @@ import apap.ti._5.flight_2306165755_be.restdto.request.ClassFlightRequest;
 import apap.ti._5.flight_2306165755_be.restdto.request.FlightAddRequest;
 import apap.ti._5.flight_2306165755_be.restdto.response.AirplaneResponse;
 import apap.ti._5.flight_2306165755_be.restdto.response.FlightResponse;
+import apap.ti._5.flight_2306165755_be.security.jwt.JwtUtils;
 import jakarta.persistence.EntityNotFoundException;
 
 @Service
@@ -33,16 +35,30 @@ public class FlightService {
     private final AirplaneRepository airplaneRepository;
     private final ClassFlightService classFlightService;
     private final BookingService bookingService;
+    private final RoleService roleService;
+    private final JwtUtils jwtUtils;
 
     public void updateStatus(List<Flight> flights){
+        List<Flight> flightsToUpdate = new ArrayList<>(); 
+
         for(Flight flight : flights){
-            if(LocalDateTime.now().isAfter(flight.getDepartureTime()) && LocalDateTime.now().isBefore(flight.getArrivalTime())){
-                flight.setStatus(2);
-                flightRepository.save(flight);
-            } else if(LocalDateTime.now().isAfter(flight.getArrivalTime())){
-                flight.setStatus(3);
-                flightRepository.save(flight);
-            } 
+            int currentStatus = flight.getStatus();
+            int newStatus = currentStatus;
+            if (currentStatus != 3 && currentStatus != 5) { 
+                if(LocalDateTime.now().isAfter(flight.getArrivalTime())){
+                    newStatus = 3;
+                } 
+                else if(LocalDateTime.now().isAfter(flight.getDepartureTime()) && LocalDateTime.now().isBefore(flight.getArrivalTime())){
+                    newStatus = 2;
+                }
+            }
+            if (newStatus != currentStatus) {
+                flight.setStatus(newStatus);
+                flightsToUpdate.add(flight); 
+            }
+        }
+        if (!flightsToUpdate.isEmpty()) {
+            flightRepository.saveAll(flightsToUpdate); 
         }
     }
 
@@ -102,7 +118,7 @@ public class FlightService {
 
     public Flight checkAnotherFlight (Airplane airplane, LocalDateTime departureTime){
         for(Flight flight : flightRepository.findActiveFlights()){
-            if(flight.getAirplane().equals(airplane) && (flight.getArrivalTime().isAfter(departureTime))){
+            if(flight.getAirplane().equals(airplane) && (flight.getArrivalTime().isAfter(departureTime)) && (flight.getDepartureTime().isBefore(departureTime))){
                 return flight;
             }
         }
@@ -117,13 +133,10 @@ public class FlightService {
         
         if (lastSequenceOpt.isPresent()) {
             String sequenceStr = lastSequenceOpt.get();
-
-            // FIX: Pastikan String yang didapat BUKAN NULL dan BUKAN STRING KOSONG
             if (sequenceStr != null && !sequenceStr.trim().isEmpty()) {
                 try {
                     lastSequenceNumber = Integer.parseInt(sequenceStr.trim());
                 } catch (NumberFormatException e) {
-                    // Biarkan lastSequenceNumber = 0 jika parsing gagal
                     System.err.println("Error parsing sequence: " + e.getMessage());
                 }
             }
@@ -135,13 +148,45 @@ public class FlightService {
         return airplaneId + "-" + newSequenceStr;
     }
 
-    public List<FlightResponse> getAllFlights(){
+    public List<FlightResponse> getAllFlights(
+        String airline,
+        String origin,
+        String destination,
+        String status,
+        Boolean isDeleted,
+        String search
+    ){
+        String token = jwtUtils.getTokenFromContext();
         List<Flight> flights = flightRepository.findAll();
         updateStatus(flights);
-        return flights.stream().map(this::convertToResponse).toList();
+        Boolean isDeletedFilter = roleService.isCustomer(token) ? null : isDeleted;
+        return flights.stream()
+        .filter(f -> {
+                if (isDeletedFilter == null) {
+                    return f.getIsDeleted()== false;
+                } else {
+                    return true;
+                }
+            })
+        .filter(f -> airline == null || 
+                     f.getAirline().getName().toLowerCase().contains(airline.toLowerCase()))
+        .filter(f -> origin == null || f.getOriginAirportCode().toLowerCase().contains(origin.toLowerCase()))
+        .filter(f -> destination == null ||
+                     f.getDestinationAirportCode().toLowerCase().contains(destination.toLowerCase()))
+        .filter(f -> status == null ||
+                     this.status(f.getStatus()).equalsIgnoreCase(status))
+        .filter(f -> {
+            if (search == null) return true;
+            String s = search.toLowerCase();
+            return f.getId().toLowerCase().contains(s)
+                || f.getAirline().getName().toLowerCase().contains(s);
+        })
+        .map(this::convertToResponse)
+        .toList();
     }
 
     public FlightResponse createFlights(FlightAddRequest request){
+        
         Airline airline = airlineRepository.findById(request.getAirlineId()).orElse(null);
         Airplane airplane = airplaneRepository.findByIdAndIsDeletedIsFalse(request.getAirplaneId()).orElse(null);
         
@@ -185,18 +230,21 @@ public class FlightService {
                 }
                 throw new RuntimeException("Flight creation failed: " + e.getMessage(), e);
             }
-            } else {
-                throw new IllegalStateException("Another flight is active on this airplane.");
-            }
-
+        } else {
+            throw new IllegalStateException("Another flight is active on this airplane.");
         }
+
+    }
         
     public FlightResponse updateFlight(String flightId, FlightAddRequest request) {
         
         Flight existingFlight = flightRepository.findById(flightId)
             .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + flightId));
         
-        // 1. Validasi Status
+        if (existingFlight.getIsDeleted()) {
+            throw new IllegalStateException("Cannot update a flight that is deleted.");
+        }
+
         if (existingFlight.getStatus() == 5 || existingFlight.getStatus() == 3 || existingFlight.getStatus() == 2) { 
             throw new IllegalStateException("Cannot update a flight that is cancelled, finished, or currently in flight.");
         }
@@ -239,11 +287,9 @@ public class FlightService {
         Flight existingFlight = flightRepository.findById(flightId)
             .orElseThrow(() -> new EntityNotFoundException("Flight not found with ID: " + flightId));
 
-        // 1. Validasi Status Pembatalan
-        if (existingFlight.getStatus() == 5 || existingFlight.getStatus() == 3) {
-            throw new IllegalStateException("Penerbangan ini tidak dapat dibatalkan.");
+        if (existingFlight.getStatus() != 1 && existingFlight.getStatus() != 4) {
+            throw new IllegalStateException("Flight hanya bisa dibatalkan jika Scheduled atau Delayed.");
         }
-        // classFlightService.unbookAllSeats(flightId);
         existingFlight.setStatus(5);  
         existingFlight.setIsDeleted(true); 
         bookingService.deleteFlightBooking(flightId);
@@ -253,7 +299,10 @@ public class FlightService {
     }
 
     public FlightResponse getFlight(String id) {
-        Flight flight = flightRepository.findById(id).orElse(null);
+        Flight flight = flightRepository.findById(id)
+            .filter(f -> !f.getIsDeleted()) 
+            .orElseThrow(() -> new RuntimeException("Flight not found or has been deleted"));
+
         return convertToResponse(flight);
     }
 }

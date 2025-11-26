@@ -78,6 +78,25 @@ public class PaymentMethodService {
             .collect(Collectors.toList());
     }
 
+    public PaymentMethodResponse getPaymentMethodById(UUID methodId) {
+        String token = jwtUtils.getTokenFromContext();
+        if (token == null) {
+            throw new RuntimeException("Authorization token not found. User not authenticated.");
+        }
+        if (!roleService.isSuperAdmin(token)) {
+            throw new RuntimeException("User not authorized");
+        }
+
+        PaymentMethod method = paymentMethodRepository.findById(methodId)
+                .orElseThrow(() -> new NoSuchElementException("Payment Method dengan ID " + methodId + " tidak ditemukan"));
+        
+        if (method.getDeletedAt() != null) {
+             throw new NoSuchElementException("Payment Method dengan ID " + methodId + " sudah dihapus");
+        }
+
+        return convertToResponse(method);
+    }
+
     public void softDeletePaymentMethod(UUID methodId) {
         String token = jwtUtils.getTokenFromContext();
         if (token == null) {

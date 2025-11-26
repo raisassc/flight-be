@@ -54,8 +54,6 @@ public class PassengerService {
     }
 
     public void updateSeatAssignment(List<PassengerRequest> requests) {
-        
-        // --- ITERASI: Memproses setiap permintaan penugasan kursi ---
         for (PassengerRequest request : requests) {
             
             Passenger passenger = passengerRepository.findById(request.getId())
