@@ -28,14 +28,14 @@ public class ExternalApiService {
     @Value("${EXTERNAL_ACCOMODATION_BE_URL}")
     private String accommodationBaseUrl; 
 
-    // @Value("${external.service.passkey}") 
-    // private String internalPasskey; 
+    @Value("${EXTERNAL_ACCOMMODATION_API_KEY}") 
+    private String accommodationApiKey;
 
     private static final String TOP_UP_ENDPOINT = "/api/customers/{id}/balance";
 
     private HttpHeaders createHeaders() {
         HttpHeaders headers = new HttpHeaders();
-        
+        headers.set("X-API-KEY", accommodationApiKey);
         // headers.set("X-Internal-Passkey", internalPasskey);
         headers.setContentType(MediaType.APPLICATION_JSON);
 

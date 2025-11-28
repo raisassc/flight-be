@@ -69,8 +69,6 @@ public class PaymentMethodService {
         if (token == null) {
             throw new RuntimeException("Authorization token not found. User not authenticated.");
         }
-        if(!roleService.isSuperAdmin(token)){
-            throw new RuntimeException("User not authorized");}
 
        return paymentMethodRepository.findAll().stream()
             .filter(pm -> pm.getDeletedAt() == null) 

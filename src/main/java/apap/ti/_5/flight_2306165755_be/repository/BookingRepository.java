@@ -17,10 +17,10 @@ import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID>{
 
-    @Query(value = "SELECT MAX(SUBSTRING(b.ticketNumber, LENGTH(:prefix) + 2, 3)) " + // +2 karena ada '-' di antara prefix dan sequence
-                   "FROM bookings b " +
-                   "WHERE b.ticketNumber LIKE CONCAT(:prefix, '-%')",
-           nativeQuery = true)
+    @Query(value = "SELECT MAX(SUBSTRING(b.ticket_number, LENGTH(:prefix) + 2, 3)) " +
+               "FROM bookings b " +
+               "WHERE b.ticket_number LIKE CONCAT(:prefix, '-%')",
+       nativeQuery = true)
     Optional<String> findMaxSequenceByPrefix(@Param("prefix") String prefix);
 
     @Query("SELECT b FROM Booking b WHERE DATE(b.createdAt) = :date")

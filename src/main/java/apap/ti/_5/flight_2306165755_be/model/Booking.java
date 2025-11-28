@@ -44,7 +44,7 @@ public class Booking {
     @Column
     private Float totalPrice;
 
-    @Column
+    @Column(name = "ticket_number")
     private String ticketNumber;
 
     @ManyToMany

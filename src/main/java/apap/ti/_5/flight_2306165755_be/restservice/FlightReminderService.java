@@ -2,6 +2,7 @@ package apap.ti._5.flight_2306165755_be.restservice;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -48,8 +49,8 @@ public class FlightReminderService {
                 .filter(f -> f.getDepartureTime().isAfter(now) && f.getDepartureTime().isBefore(upperBound))
                 .collect(Collectors.toList());
 
-        if (flights.isEmpty()) {
-            throw new RuntimeException("No upcoming flights found.");
+        if (flights.isEmpty()) { 
+            return Collections.emptyList();
         }
 
         return flights.stream().map(flight -> {

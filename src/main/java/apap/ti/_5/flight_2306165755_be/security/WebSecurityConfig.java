@@ -61,7 +61,7 @@ public class WebSecurityConfig {
             .requestMatchers("/api/bookings/*/update").hasAnyAuthority("CUSTOMER","SUPERADMIN")
             .requestMatchers("/api/top-up").hasAnyAuthority("CUSTOMER","SUPERADMIN")
             .requestMatchers("/api/top-up/**").hasAnyAuthority("CUSTOMER","SUPERADMIN")
-            .requestMatchers("/api/payment-methods").hasAnyAuthority("SUPERADMIN")
+            .requestMatchers("/api/payment-methods").hasAnyAuthority("SUPERADMIN", "CUSTOMER")
             .requestMatchers("/api/payment-methods/**").hasAnyAuthority("SUPERADMIN")
             .requestMatchers("/api/passengers/**").permitAll()
             .requestMatchers("/api/class-flight/**").permitAll()
