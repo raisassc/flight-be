@@ -3,6 +3,7 @@ package apap.ti._5.flight_2306165755_be.restcontroller;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -185,7 +186,7 @@ public class FlightController {
     @GetMapping("/flights/reminder")
     public ResponseEntity<?> getFlightReminder(
             @RequestParam(value = "interval", required = false) Integer interval,
-            @RequestParam(value = "customerId", required = false) String customerId) {
+            @RequestParam(value = "customerId", required = false) UUID customerId) {
 
         List<FlightReminderResponse> reminders = flightReminderService.getFlightReminders(interval, customerId);
 

@@ -1,10 +1,9 @@
 package apap.ti._5.flight_2306165755_be.model;
 
 import java.time.LocalDateTime;
-
-import org.attoparser.dom.Text;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonFormat; // Import yang diperlukan
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -46,9 +45,11 @@ public class Flight {
     @Column
     private String destinationAirportCode;
 
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", shape = JsonFormat.Shape.STRING)
     @Column
     private LocalDateTime departureTime;
 
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", shape = JsonFormat.Shape.STRING)
     @Column
     private LocalDateTime arrivalTime;
 

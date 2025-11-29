@@ -11,9 +11,9 @@ spring:
         enabled: true
 
   datasource:
-    url: jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true
-    username: postgres.zbmdubyzznhuopvfpkhg
-    password: CLI-825.2025X
+    url: jdbc:postgresql://flight-db:5432/flight-dev
+    username: flight-dev
+    password: CLI-825.2025X 
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -27,6 +27,7 @@ spring:
 app:
   jwtSecret: "${APP_JWT_SECRET}"
   jwtExpirationMs: 86400000
+  apiKey: SecretKeyForExternalService9876ABC
 
 CORS_ALLOWED_ORIGINS: http://localhost:5173, http://localhost:8081, http://localhost:8080
 EXTERNAL_ACCOMODATION_BE_URL: http://accommodation-be:8081

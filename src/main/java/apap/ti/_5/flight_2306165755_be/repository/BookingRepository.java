@@ -34,8 +34,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>{
     );
     long countByFlightAndStatus(Flight flight, int status);
     
-    @Query("SELECT COUNT(b) FROM Booking b WHERE b.flight = :flight AND b.status = :status AND b.contactEmail = :customerId AND b.isDeleted = false")
-    long countByFlightAndStatusAndCustomer(@Param("flight") Flight flight, @Param("status") int status, @Param("customerId") String customerId);
+    @Query("SELECT COUNT(b) FROM Booking b WHERE b.flight = :flight AND b.status = :status AND b.userId = :customerId AND b.isDeleted = false")
+    long countByFlightAndStatusAndCustomer(@Param("flight") Flight flight, @Param("status") int status, @Param("customerId") UUID customerId);
 
     List<Booking> findByUserId(UUID userId);
 }

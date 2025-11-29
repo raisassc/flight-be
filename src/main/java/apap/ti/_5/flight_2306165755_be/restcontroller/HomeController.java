@@ -29,7 +29,7 @@ public class HomeController {
     @GetMapping("/home")
     public ResponseEntity<BaseResponse<Map<String, Integer>>> getHome(){
         Map<String, Integer> data = new HashMap<>();
-        data.put("Active Flights", flightService.activeFlights());
+        data.put("Active Flights", flightService.activeFlightsToday());
         data.put("today's booking", bookingService.todaysBooking());
         data.put("Active Airlines", airlineService.numberOfAirlines());
 

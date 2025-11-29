@@ -62,9 +62,12 @@ public class FlightService {
         }
     }
 
-    public int activeFlights(){
-        List<Flight> activeFlight = flightRepository.findActiveFlights();
-        return activeFlight.size();
+    public int activeFlightsToday() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime startOfDay = now.toLocalDate().atStartOfDay();
+        LocalDateTime endOfNextDay = startOfDay.plusDays(1);
+        List<Flight> activeFlights = flightRepository.findActiveFlightsToday(startOfDay, endOfNextDay);
+        return activeFlights.size();
     }
     public String calculateDurationString(LocalDateTime departure, LocalDateTime arrival) {
         if (departure == null || arrival == null || arrival.isBefore(departure)) {

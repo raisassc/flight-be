@@ -2,6 +2,7 @@ package apap.ti._5.flight_2306165755_be.security;
 
 import apap.ti._5.flight_2306165755_be.security.jwt.JwtTokenFilter;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +35,9 @@ public class WebSecurityConfig {
     private String allowedOrigins;
     private final JwtTokenFilter jwtTokenFilter;
 
+    @Autowired
+    private ApiKeyFilter apiKeyFilter;
+
     public WebSecurityConfig(JwtTokenFilter jwtTokenFilter) {
         this.jwtTokenFilter = jwtTokenFilter;
     }
@@ -43,7 +47,8 @@ public class WebSecurityConfig {
         http
             .securityMatcher("/api/**")
             .csrf(AbstractHttpConfigurer::disable)
-            .cors(cors -> cors.configurationSource(corsConfigurationSource())) // ✅ aktifkan CORS
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
             .requestMatchers("/api/home").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
             .requestMatchers("/api/airplanes/all").hasAnyAuthority("SUPERADMIN", "FLIGHT_AIRLINE")
