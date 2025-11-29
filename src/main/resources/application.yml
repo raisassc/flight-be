@@ -11,7 +11,7 @@ spring:
         enabled: true
 
   datasource:
-    url: jdbc:postgresql://flight-db:5432/flight-dev
+    url: jdbc:postgresql://localhost:35001/flight-dev
     username: flight-dev
     password: CLI-825.2025X 
     driver-class-name: org.postgresql.Driver
@@ -25,7 +25,7 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
 app:
-  jwtSecret: "${APP_JWT_SECRET}"
+  jwtSecret: EkNLSNcfwhXvQjvBXVJLJiLbYOkcYhfYN
   jwtExpirationMs: 86400000
   apiKey: SecretKeyForExternalService9876ABC
 
