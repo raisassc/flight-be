@@ -34,7 +34,7 @@ public class PaymentMethodController {
     
     private final PaymentMethodService paymentMethodService;
 
-    @PreAuthorize("hasAuthority('SUPERADMIN', 'CUSTOMER')")
+    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'CUSTOMER')")
     @GetMapping
     public ResponseEntity<BaseResponse<List<PaymentMethodResponse>>> getAllPaymentMethods() {
         var baseResponse = new BaseResponse<List<PaymentMethodResponse>>();

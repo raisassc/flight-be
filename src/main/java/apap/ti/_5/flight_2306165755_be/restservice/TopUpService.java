@@ -1,7 +1,6 @@
 package apap.ti._5.flight_2306165755_be.restservice;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import apap.ti._5.flight_2306165755_be.model.PaymentMethod;
 import apap.ti._5.flight_2306165755_be.model.TopUpTransaction;
