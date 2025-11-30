@@ -18,7 +18,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update
     show-sql: true
     properties:
       hibernate:
@@ -31,3 +31,4 @@ app:
 
 CORS_ALLOWED_ORIGINS: http://localhost:5173, http://localhost:8081, http://localhost:8080
 EXTERNAL_ACCOMODATION_BE_URL: http://accommodation-be:8081
+EXTERNAL_BILLING_BE_URL : http://tour-package-be:8082
