@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  # ==================================
+  # DATABASE SERVICE: FLIGHT
+  # ==================================
+  flight-db:
+    image: postgres:17.5-alpine
+    container_name: flight-db
+    ports:
+      - "35001:5432"
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flight-dev
+      POSTGRES_PASSWORD: CLI-825.2025X
+      POSTGRES_DB: flight-dev
+      TZ: Asia/Jakarta
+    volumes:
+      - flight-db:/var/lib/postgresql/data
+    networks:
+      - travel-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flight-dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  flight-db:
+    driver: local
+
+networks:
+  travel-network:
+    driver: bridge

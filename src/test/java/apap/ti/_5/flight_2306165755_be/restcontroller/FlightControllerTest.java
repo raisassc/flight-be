@@ -2,7 +2,9 @@ package apap.ti._5.flight_2306165755_be.restcontroller;
 
 import apap.ti._5.flight_2306165755_be.restdto.request.FlightAddRequest;
 import apap.ti._5.flight_2306165755_be.restdto.response.BaseResponse;
+import apap.ti._5.flight_2306165755_be.restdto.response.FlightReminderResponse;
 import apap.ti._5.flight_2306165755_be.restdto.response.FlightResponse;
+import apap.ti._5.flight_2306165755_be.restservice.FlightReminderService;
 import apap.ti._5.flight_2306165755_be.restservice.FlightService;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,8 +22,13 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +36,9 @@ public class FlightControllerTest {
 
     @Mock
     private FlightService flightService;
+
+    @Mock
+    private FlightReminderService flightReminderService; // Tambahan mock untuk reminder
 
     @Mock
     private BindingResult bindingResult;
@@ -39,6 +49,7 @@ public class FlightControllerTest {
     private FlightResponse validResponse;
     private FlightAddRequest validRequest;
     private final String FLIGHT_ID = "GA-123-001";
+    private final UUID CUSTOMER_ID = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
@@ -58,24 +69,45 @@ public class FlightControllerTest {
                 .build();
     }
 
-    // --- Test GET /api/flight ---
+    // ----------------------------------------------------------------------------------
+    // --- 1. GET /api/flights/all ---
+    // ----------------------------------------------------------------------------------
 
     @Test
-    void testGetAllFlights_Success() {
+    void testGetAllFlights_Success_NoFilters() {
         // Arrange
         List<FlightResponse> mockList = Arrays.asList(validResponse);
-        when(flightService.getAllFlights()).thenReturn(mockList);
+        // Stubbing untuk service.getAllFlights tanpa parameter
+        when(flightService.getAllFlights(any(), any(), any(), any(), any(), any())).thenReturn(mockList);
 
         // Act
         ResponseEntity<BaseResponse<List<FlightResponse>>> responseEntity =
-                flightController.getAllFlights();
+                flightController.getAllFlights(null, null, null, null, null, null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertEquals(1, responseEntity.getBody().getData().size());
+        verify(flightService, times(1)).getAllFlights(null, null, null, null, null, null);
+    }
+    
+    @Test
+    void testGetAllFlights_Success_WithFilters() {
+        // Arrange
+        List<FlightResponse> mockList = Arrays.asList(validResponse);
+        when(flightService.getAllFlights(eq("Garuda"), eq("CGK"), eq("DPS"), eq("Scheduled"), eq(false), eq("GA"))).thenReturn(mockList);
+
+        // Act
+        ResponseEntity<BaseResponse<List<FlightResponse>>> responseEntity =
+                flightController.getAllFlights("Garuda", "CGK", "DPS", "Scheduled", false, "GA");
 
         // Assert
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
         assertEquals(1, responseEntity.getBody().getData().size());
     }
-
-    // --- Test GET /api/flight/{id} ---
+    
+    // ----------------------------------------------------------------------------------
+    // --- 2. GET /api/flights/{id} ---
+    // ----------------------------------------------------------------------------------
 
     @Test
     void testGetFlight_Found() {
@@ -92,8 +124,9 @@ public class FlightControllerTest {
     }
 
     @Test
-    void testGetFlight_NotFound() {
+    void testGetFlight_NotFound_ReturnsBadRequest() {
         // Arrange
+        // Ketika service mengembalikan null (sesuai if(flight==null) di controller)
         when(flightService.getFlight(anyString())).thenReturn(null);
 
         // Act
@@ -105,7 +138,9 @@ public class FlightControllerTest {
         assertEquals("Tidak ada penerbangan yang ditemukan", responseEntity.getBody().getMessage());
     }
 
-    // --- Test POST /api/flight/create ---
+    // ----------------------------------------------------------------------------------
+    // --- 3. POST /api/flights/create ---
+    // ----------------------------------------------------------------------------------
 
     @Test
     void testCreateFlight_Success_ReturnsCreated() {
@@ -123,8 +158,8 @@ public class FlightControllerTest {
     }
 
     @Test
-    void testCreateFlight_Failure_BindingResultError() {
-        // Arrange
+    void testCreateFlight_Failure_BindingResultError_Returns400() {
+        // Arrange (Validation Errors)
         when(bindingResult.hasFieldErrors()).thenReturn(true);
         FieldError error = new FieldError("flightRequest", "departureTime", "Departure time cannot be null.");
         when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(error));
@@ -138,8 +173,9 @@ public class FlightControllerTest {
         assertTrue(responseEntity.getBody().getMessage().contains("Departure time cannot be null."));
     }
 
+
     @Test
-    void testCreateFlight_Failure_InternalServerError() {
+    void testCreateFlight_Failure_ServiceReturnsNull_Returns500() {
         // Arrange
         when(bindingResult.hasFieldErrors()).thenReturn(false);
         when(flightService.createFlights(validRequest)).thenReturn(null);
@@ -153,7 +189,9 @@ public class FlightControllerTest {
         assertEquals("Flight gagal dibuat", responseEntity.getBody().getMessage());
     }
 
-    // --- Test PUT /api/flight/update/{id} ---
+    // ----------------------------------------------------------------------------------
+    // --- 4. PUT /api/flights/{id}/update ---
+    // ----------------------------------------------------------------------------------
 
     @Test
     void testUpdateFlight_Success_ReturnsOk() {
@@ -171,8 +209,23 @@ public class FlightControllerTest {
     }
 
     @Test
-    void testUpdateFlight_Failure_IllegalState() {
-        // Arrange
+    void testUpdateFlight_Failure_BindingResultError_Returns400() {
+        // Arrange (Validation Errors)
+        when(bindingResult.hasFieldErrors()).thenReturn(true);
+        when(bindingResult.getFieldErrors()).thenReturn(Arrays.asList(new FieldError("f", "id", "ID required.")));
+        
+        // Act
+        ResponseEntity<BaseResponse<FlightResponse>> responseEntity =
+                flightController.updateFlightMetadata(FLIGHT_ID, validRequest, bindingResult);
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
+        assertTrue(responseEntity.getBody().getMessage().contains("ID required."));
+    }
+
+    @Test
+    void testUpdateFlight_Failure_IllegalState_Returns400() {
+        // Arrange (Controller menangkap IllegalStateException -> 400)
         String errorMessage = "Cannot update a flight that is cancelled.";
         when(bindingResult.hasFieldErrors()).thenReturn(false);
         when(flightService.updateFlight(eq(FLIGHT_ID), any(FlightAddRequest.class)))
@@ -188,8 +241,8 @@ public class FlightControllerTest {
     }
     
     @Test
-    void testUpdateFlight_Failure_NotFound() {
-        // Arrange
+    void testUpdateFlight_Failure_NotFound_Returns404() {
+        // Arrange (Controller menangkap EntityNotFoundException -> 404)
         String errorMessage = "Flight not found with ID.";
         when(bindingResult.hasFieldErrors()).thenReturn(false);
         when(flightService.updateFlight(eq(FLIGHT_ID), any(FlightAddRequest.class)))
@@ -204,7 +257,9 @@ public class FlightControllerTest {
         assertEquals(errorMessage, responseEntity.getBody().getMessage());
     }
 
-    // --- Test DELETE /api/flight/delete/{id} ---
+    // ----------------------------------------------------------------------------------
+    // --- 5. DELETE /api/flights/{id}/delete ---
+    // ----------------------------------------------------------------------------------
 
     @Test
     void testDeactivateFlights_Success_ReturnsOk() {
@@ -221,8 +276,8 @@ public class FlightControllerTest {
     }
     
     @Test
-    void testDeactivateFlights_Failure_IllegalState() {
-        // Arrange
+    void testDeactivateFlights_Failure_IllegalState_Returns400() {
+        // Arrange (Controller menangkap IllegalStateException -> 400)
         String errorMessage = "Penerbangan ini tidak dapat dibatalkan.";
         when(flightService.cancelFlight(anyString())).thenThrow(new IllegalStateException(errorMessage));
 
@@ -236,8 +291,8 @@ public class FlightControllerTest {
     }
     
     @Test
-    void testDeactivateFlights_Failure_NotFound() {
-        // Arrange
+    void testDeactivateFlights_Failure_NotFound_Returns404() {
+        // Arrange (Controller menangkap EntityNotFoundException -> 404)
         String errorMessage = "Flight not found with ID.";
         when(flightService.cancelFlight(anyString())).thenThrow(new EntityNotFoundException(errorMessage));
 
@@ -248,5 +303,49 @@ public class FlightControllerTest {
         // Assert
         assertEquals(HttpStatus.NOT_FOUND, responseEntity.getStatusCode());
         assertEquals(errorMessage, responseEntity.getBody().getMessage());
+    }
+    
+    // ----------------------------------------------------------------------------------
+    // --- 6. GET /api/flights/reminder ---
+    // ----------------------------------------------------------------------------------
+    
+    @Test
+    void testGetFlightReminder_Success_ReturnsData() {
+        // Arrange
+        FlightReminderResponse reminder = FlightReminderResponse.builder()
+                .flightNumber(FLIGHT_ID) 
+                .airline("Garuda")
+                .status("Scheduled")
+                .build();
+        List<FlightReminderResponse> mockList = Arrays.asList(reminder);
+        when(flightReminderService.getFlightReminders(eq(60), eq(CUSTOMER_ID))).thenReturn(mockList);
+
+        // Act
+        ResponseEntity<?> responseEntity =
+                flightController.getFlightReminder(60, CUSTOMER_ID);
+
+        // Assert
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        // Memastikan respons adalah List<FlightReminderResponse>
+        assertTrue(responseEntity.getBody() instanceof List);
+        List<?> responseBody = (List<?>) responseEntity.getBody();
+        assertFalse(responseBody.isEmpty());
+    }
+
+    @Test
+    void testGetFlightReminder_Success_NoFlightsFound() {
+        // Arrange
+        when(flightReminderService.getFlightReminders(eq(30), eq(null))).thenReturn(Collections.emptyList());
+
+        // Act
+        ResponseEntity<?> responseEntity =
+                flightController.getFlightReminder(30, null);
+
+        // Assert
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        // Memastikan respons adalah Map<String, Object> untuk pesan "No upcoming flights found."
+        assertTrue(responseEntity.getBody() instanceof Map);
+        Map<?, ?> responseBody = (Map<?, ?>) responseEntity.getBody();
+        assertEquals("No upcoming flights found.", responseBody.get("message"));
     }
 }

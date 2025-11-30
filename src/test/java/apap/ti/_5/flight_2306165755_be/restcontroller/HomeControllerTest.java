@@ -39,7 +39,7 @@ public class HomeControllerTest {
         final int TODAY_BOOKINGS = 200;
         final int ACTIVE_AIRLINES = 5;
 
-        when(flightService.activeFlights()).thenReturn(ACTIVE_FLIGHTS);
+        when(flightService.activeFlightsToday()).thenReturn(ACTIVE_FLIGHTS);
         when(bookingService.todaysBooking()).thenReturn(TODAY_BOOKINGS);
         when(airlineService.numberOfAirlines()).thenReturn(ACTIVE_AIRLINES);
 

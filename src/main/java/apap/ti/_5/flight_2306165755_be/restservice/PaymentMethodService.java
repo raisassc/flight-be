@@ -22,7 +22,7 @@ public class PaymentMethodService {
     private final RoleService roleService;
     private final JwtUtils jwtUtils;
 
-    private PaymentMethodResponse convertToResponse(PaymentMethod method) {
+    public PaymentMethodResponse convertToResponse(PaymentMethod method) {
         PaymentMethodResponse response = new PaymentMethodResponse();
         response.setPaymentMethodId(method.getPaymentMethodId());
         response.setMethodName(method.getMethodName());

@@ -24,7 +24,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -42,12 +41,16 @@ public class BookingControllerTest {
 
     private BookingResponse validResponse;
     private BookingRequest validRequest;
-    private final String BOOKING_ID = "GA-123-001";
+    
+    // Menggunakan UUID untuk ID Booking
+    private final UUID BOOKING_UUID = UUID.randomUUID(); 
+    private final String BOOKING_CODE = "GA-123-001"; // Code di DTO Response
     private final String FLIGHT_ID = "FLT-001";
 
     @BeforeEach
     void setUp() {
-        validResponse = BookingResponse.builder().bookingCode(BOOKING_ID).statusBooking("Unpaid").build();
+        // Response DTO masih menggunakan String code
+        validResponse = BookingResponse.builder().bookingCode(BOOKING_UUID).statusBooking("Unpaid").build();
         validRequest = BookingRequest.builder()
                 .flightId(FLIGHT_ID).classFlight(1).passengerId(Arrays.asList(UUID.randomUUID())).build();
     }
@@ -55,19 +58,37 @@ public class BookingControllerTest {
     // --- 1. GET /api/bookings ---
 
     @Test
-    void testGetAllBookings_Success() {
-        // Arrange
+    void testGetAllBookings_Success_NoFilters() {
         List<BookingResponse> mockList = Arrays.asList(validResponse);
-        when(bookingService.getAllBooking()).thenReturn(mockList);
+        when(bookingService.getFilteredBookings(eq(null), eq(null), eq(null))).thenReturn(mockList);
 
         // Act
+        // Memanggil tanpa parameter (semua null)
         ResponseEntity<BaseResponse<List<BookingResponse>>> responseEntity =
-                bookingController.getAllBookings();
+                bookingController.getAllBookings(null, null, null);
 
         // Assert
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
         assertEquals(1, responseEntity.getBody().getData().size());
         assertEquals("Bookings retrieved successfully", responseEntity.getBody().getMessage());
+    }
+    
+    @Test
+    void testGetAllBookings_Success_WithFilters() {
+        // Arrange
+        List<BookingResponse> mockList = Arrays.asList(validResponse);
+        // Stubbing untuk service.getFilteredBookings (dengan parameter)
+        when(bookingService.getFilteredBookings(eq("FLT-001"), eq("paid"), eq("test@mail"))).thenReturn(mockList);
+
+        // Act
+        // Memanggil dengan parameter
+        ResponseEntity<BaseResponse<List<BookingResponse>>> responseEntity =
+                bookingController.getAllBookings("FLT-001", "paid", "test@mail");
+
+        // Assert
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertEquals(1, responseEntity.getBody().getData().size());
+        verify(bookingService, times(1)).getFilteredBookings("FLT-001", "paid", "test@mail");
     }
 
     // --- 2. GET /api/bookings/{id} ---
@@ -75,25 +96,25 @@ public class BookingControllerTest {
     @Test
     void testGetBooking_Found() {
         // Arrange
-        when(bookingService.getBookingById(BOOKING_ID)).thenReturn(validResponse);
+        when(bookingService.getBookingById(eq(BOOKING_UUID))).thenReturn(validResponse);
 
         // Act
         ResponseEntity<BaseResponse<BookingResponse>> responseEntity =
-                bookingController.getBooking(BOOKING_ID);
+                bookingController.getBooking(BOOKING_UUID);
 
         // Assert
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
-        assertEquals(BOOKING_ID, responseEntity.getBody().getData().getBookingCode());
+        assertEquals(BOOKING_UUID, responseEntity.getBody().getData().getBookingCode());
     }
 
     @Test
     void testGetBooking_NotFound_Returns404() {
         // Arrange
-        when(bookingService.getBookingById(anyString())).thenReturn(null);
+        when(bookingService.getBookingById(any(UUID.class))).thenReturn(null);
 
         // Act
         ResponseEntity<BaseResponse<BookingResponse>> responseEntity =
-                bookingController.getBooking("NON-EXISTENT");
+                bookingController.getBooking(UUID.randomUUID());
 
         // Assert
         assertEquals(HttpStatus.NOT_FOUND, responseEntity.getStatusCode());
@@ -190,16 +211,17 @@ public class BookingControllerTest {
     void testUpdateBooking_Success_ReturnsOk() {
         // Arrange
         when(bindingResult.hasFieldErrors()).thenReturn(false);
-        when(bookingService.updateBooking(eq(BOOKING_ID), any(BookingRequest.class)))
+        when(bookingService.updateBooking(eq(BOOKING_UUID), any(BookingRequest.class)))
                 .thenReturn(validResponse.toBuilder().statusBooking("Paid").build());
 
         // Act
         ResponseEntity<BaseResponse<BookingResponse>> responseEntity =
-                bookingController.updateBooking(BOOKING_ID, validRequest, bindingResult);
+                bookingController.updateBooking(BOOKING_UUID, validRequest, bindingResult);
 
         // Assert
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
         assertEquals("Booking successfully updated", responseEntity.getBody().getMessage());
+        verify(bookingService).updateBooking(eq(BOOKING_UUID), any(BookingRequest.class));
     }
     
     @Test
@@ -211,7 +233,7 @@ public class BookingControllerTest {
 
         // Act
         ResponseEntity<BaseResponse<BookingResponse>> responseEntity =
-                bookingController.updateBooking(BOOKING_ID, validRequest, bindingResult);
+                bookingController.updateBooking(BOOKING_UUID, validRequest, bindingResult);
 
         // Assert
         assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
@@ -222,14 +244,14 @@ public class BookingControllerTest {
     @Test
     void testUpdateBooking_Failure_EntityNotFound_Returns404() {
         // Arrange (EntityNotFoundException Branch)
-        String errorMessage = "Booking not found with ID: " + BOOKING_ID;
+        String errorMessage = "Booking not found with ID: " + BOOKING_UUID;
         when(bindingResult.hasFieldErrors()).thenReturn(false);
-        when(bookingService.updateBooking(eq(BOOKING_ID), any(BookingRequest.class)))
+        when(bookingService.updateBooking(eq(BOOKING_UUID), any(BookingRequest.class)))
                 .thenThrow(new EntityNotFoundException(errorMessage));
 
         // Act
         ResponseEntity<BaseResponse<BookingResponse>> responseEntity =
-                bookingController.updateBooking(BOOKING_ID, validRequest, bindingResult);
+                bookingController.updateBooking(BOOKING_UUID, validRequest, bindingResult);
 
         // Assert
         assertEquals(HttpStatus.NOT_FOUND, responseEntity.getStatusCode()); 
@@ -241,12 +263,12 @@ public class BookingControllerTest {
         // Arrange (IllegalStateException Branch - Business Logic Conflict)
         String errorMessage = "Cannot update a cancelled booking.";
         when(bindingResult.hasFieldErrors()).thenReturn(false);
-        when(bookingService.updateBooking(eq(BOOKING_ID), any(BookingRequest.class)))
+        when(bookingService.updateBooking(eq(BOOKING_UUID), any(BookingRequest.class)))
                 .thenThrow(new IllegalStateException(errorMessage));
 
         // Act
         ResponseEntity<BaseResponse<BookingResponse>> responseEntity =
-                bookingController.updateBooking(BOOKING_ID, validRequest, bindingResult);
+                bookingController.updateBooking(BOOKING_UUID, validRequest, bindingResult);
 
         // Assert
         assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode()); 
@@ -258,12 +280,12 @@ public class BookingControllerTest {
         // Arrange (Exception Catch All Branch)
         String errorMessage = "Network timeout.";
         when(bindingResult.hasFieldErrors()).thenReturn(false);
-        when(bookingService.updateBooking(anyString(), any(BookingRequest.class)))
+        when(bookingService.updateBooking(eq(BOOKING_UUID), any(BookingRequest.class)))
                 .thenThrow(new RuntimeException(errorMessage));
 
         // Act
         ResponseEntity<BaseResponse<BookingResponse>> responseEntity =
-                bookingController.updateBooking(BOOKING_ID, validRequest, bindingResult);
+                bookingController.updateBooking(BOOKING_UUID, validRequest, bindingResult);
 
         // Assert
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, responseEntity.getStatusCode());
@@ -276,27 +298,27 @@ public class BookingControllerTest {
     @Test
     void testDeleteBooking_Success_ReturnsOk() {
         // Arrange
-        when(bookingService.deleteBooking(eq(BOOKING_ID), eq(false))).thenReturn(validResponse);
+        when(bookingService.deleteBooking(eq(BOOKING_UUID), eq(false))).thenReturn(validResponse);
 
         // Act
         ResponseEntity<BaseResponse<String>> responseEntity =
-                bookingController.deleteBooking(BOOKING_ID);
+                bookingController.deleteBooking(BOOKING_UUID);
 
         // Assert
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
         assertTrue(responseEntity.getBody().getMessage().contains("successfully cancelled (soft deleted)."));
-        verify(bookingService).deleteBooking(BOOKING_ID, false);
+        verify(bookingService).deleteBooking(eq(BOOKING_UUID), eq(false));
     }
 
     @Test
     void testDeleteBooking_Failure_IllegalState_Returns400() {
         // Arrange (IllegalStateException Branch - Business Logic Conflict)
         String errorMessage = "Cannot cancel booking. The associated flight is currently in progress (in flight).";
-        when(bookingService.deleteBooking(anyString(), anyBoolean())).thenThrow(new IllegalStateException(errorMessage));
+        when(bookingService.deleteBooking(any(UUID.class), anyBoolean())).thenThrow(new IllegalStateException(errorMessage));
 
         // Act
         ResponseEntity<BaseResponse<String>> responseEntity =
-                bookingController.deleteBooking(BOOKING_ID);
+                bookingController.deleteBooking(BOOKING_UUID);
 
         // Assert
         assertEquals(HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
@@ -305,33 +327,18 @@ public class BookingControllerTest {
 
     @Test
     void testDeleteBooking_Failure_NotFound_Returns404() {
-        // Arrange (RuntimeException/Not Found Branch)
-        String errorMessage = "Deletion failed: Booking with ID GA-123-001 not found.";
-        when(bookingService.deleteBooking(anyString(), anyBoolean())).thenThrow(new RuntimeException(errorMessage));
+        // Arrange (RuntimeException caught by the NOT_FOUND block)
+        String errorMessage = "Deletion failed: Booking with ID " + BOOKING_UUID + " not found.";
+        when(bookingService.deleteBooking(any(UUID.class), anyBoolean())).thenThrow(new RuntimeException(errorMessage));
 
         // Act
         ResponseEntity<BaseResponse<String>> responseEntity =
-                bookingController.deleteBooking(BOOKING_ID);
+                bookingController.deleteBooking(BOOKING_UUID);
 
         // Assert
         assertEquals(HttpStatus.NOT_FOUND, responseEntity.getStatusCode()); 
         assertEquals(errorMessage, responseEntity.getBody().getMessage());
     }
-
-//     @Test
-//     void testDeleteBooking_Failure_GeneralException_Returns500() {
-//         // Arrange (Exception Catch All Branch)
-//         String errorMessage = "Service unavailable.";
-//         when(bookingService.deleteBooking(anyString(), anyBoolean())).thenThrow(new RuntimeException(errorMessage));
-
-//         // Act
-//         ResponseEntity<BaseResponse<String>> responseEntity =
-//                 bookingController.deleteBooking(BOOKING_ID);
-
-//         // Assert
-//         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, responseEntity.getStatusCode());
-//         assertTrue(responseEntity.getBody().getMessage().contains("An unexpected error occurred during booking cancellation: " + errorMessage));
-//     }
 
     // --- 6. GET /api/statistics ---
 
