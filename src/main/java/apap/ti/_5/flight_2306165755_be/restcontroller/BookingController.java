@@ -182,6 +182,34 @@ public class BookingController {
             return new ResponseEntity<>(baseResponse, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
+
+    
+    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'FLIGHT_AIRLINE')")
+    @PutMapping("/bookings/{id}/update-status")
+    public ResponseEntity<BaseResponse<String>> updateBookingStatus(@PathVariable("id") UUID id) {
+        var baseResponse = new BaseResponse<String>();
+        
+        try {
+            bookingService.updateStatus(id);
+
+            baseResponse.setStatus(HttpStatus.OK.value());
+            baseResponse.setMessage("Booking status successfully updated to Paid.");
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.OK);
+
+        } catch (IllegalStateException e) {
+            baseResponse.setStatus(HttpStatus.BAD_REQUEST.value());
+            baseResponse.setMessage("Status update failed: " + e.getMessage());
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.BAD_REQUEST);
+
+        } catch (Exception e) {
+            baseResponse.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            baseResponse.setMessage("An unexpected error occurred during booking status update: " + e.getMessage());
+            baseResponse.setTimestamp(new Date());
+            return new ResponseEntity<>(baseResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
     
     @PreAuthorize("hasAnyAuthority('CUSTOMER','SUPERADMIN')")
     @DeleteMapping("/bookings/{id}/delete")

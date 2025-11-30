@@ -70,18 +70,21 @@ public class FlightService {
         return activeFlights.size();
     }
     public String calculateDurationString(LocalDateTime departure, LocalDateTime arrival) {
-        if (departure == null || arrival == null || arrival.isBefore(departure)) {
+        if (departure == null || arrival == null) {
             return "Invalid Time";
         }
-        
+
+        if (arrival.isBefore(departure)) {
+            return "Invalid Time";
+        }
+
         Duration duration = Duration.between(departure, arrival);
-        
-        long totalMinutes = duration.toMinutes();
-        long hours = totalMinutes / 60;
-        long minutes = totalMinutes % 60;
-        
+        long hours = duration.toHours();
+        long minutes = duration.toMinutes() % 60;
+
         return String.format("%dh %dm", hours, minutes);
     }
+
     public String status (int status){
         if(status==1){
             return "Scheduled";

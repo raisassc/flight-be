@@ -37,6 +37,9 @@ public class ExternalApiService {
     @Value("${EXTERNAL_BILLING_BE_URL}") 
     private String billingBaseUrl;
 
+    @Value("${EXTERNAL_BILLING_API_KEY}") 
+    private String billingApiKey;
+
     private static final String TOP_UP_ENDPOINT = "/api/customers/{id}/balance";
     private static final String BILL_CREATE_ENDPOINT = "/api/bill/create";
 
@@ -64,6 +67,7 @@ public class ExternalApiService {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attributes != null) {
             HttpServletRequest request = attributes.getRequest();
+            headers.set("X-API-KEY", billingApiKey);
             String authHeader = request.getHeader("Authorization");
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 headers.set("Authorization", authHeader);
@@ -110,7 +114,6 @@ public class ExternalApiService {
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, createHeadersBill());
         
         try {
-            // Menggunakan Map.class untuk menangani payload dan response yang tidak terstruktur
             ResponseEntity<BillResponseDTO> response = restTemplate.exchange(
                 url, 
                 HttpMethod.POST, 

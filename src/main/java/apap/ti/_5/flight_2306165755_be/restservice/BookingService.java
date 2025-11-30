@@ -333,6 +333,21 @@ public class BookingService {
         return convertToResponse(booking);
     }
 
+    public void updateStatus(UUID id){
+        Booking booking = bookingRepository.findById(id).orElse(null);
+        if(booking == null){
+            throw new IllegalStateException("Cannot find booking with ID " + id + ".");
+        }
+        if(booking.getIsDeleted()==true){
+            throw new IllegalStateException("Cannot update status cancelled booking with ID " + booking.getId() + ".");
+        }
+        if(booking.getStatus()==1){
+            throw new IllegalStateException("Cannot update status paid booking with ID " + booking.getId() + ".");
+        }
+        booking.setStatus(1);
+        bookingRepository.save(booking);
+    }
+
     public void deleteFlightBooking(String flightId){
         for(Booking booking : bookingRepository.findAll()){
             if(booking.getStatus()==1 || booking.getStatus()==3){

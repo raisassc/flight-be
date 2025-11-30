@@ -18,7 +18,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     private String apiKey;
 
     private final List<String> protectedPaths = List.of(
-            "/api/posts/"
+            "/api/bookings/**"
     );
 
     @Override
