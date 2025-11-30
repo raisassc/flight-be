@@ -162,7 +162,7 @@ public class TopUpService {
         transactionRepository.save(transaction);
     }
     
-    private TopUpResponse convertToResponse(TopUpTransaction transaction) {
+    public TopUpResponse convertToResponse(TopUpTransaction transaction) {
         TopUpResponse response = new TopUpResponse();
         response.setTransactionId(transaction.getTransactionId());
         response.setEndUserId(transaction.getEndUserId());
