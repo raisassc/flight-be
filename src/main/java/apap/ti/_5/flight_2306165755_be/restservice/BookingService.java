@@ -27,6 +27,7 @@ import apap.ti._5.flight_2306165755_be.repository.PassengerRepository;
 import apap.ti._5.flight_2306165755_be.repository.SeatRepository;
 import apap.ti._5.flight_2306165755_be.restdto.request.BookingRequest;
 import apap.ti._5.flight_2306165755_be.restdto.request.PassengerRequest;
+import apap.ti._5.flight_2306165755_be.restdto.response.BillResponseDTO;
 import apap.ti._5.flight_2306165755_be.restdto.response.BookingResponse;
 import apap.ti._5.flight_2306165755_be.restdto.response.PassengerResponse;
 import apap.ti._5.flight_2306165755_be.security.jwt.JwtUtils;
@@ -46,6 +47,7 @@ public class BookingService {
     private final SeatRepository seatRepository;
     private final JwtUtils jwtUtils;
     private final RoleService roleService;
+    private final ExternalApiService externalApiService;
     public int todaysBooking(){
         List<Booking> todaysBooking = bookingRepository.findAllByDate(LocalDate.now());
         return todaysBooking.size();
@@ -225,6 +227,19 @@ public class BookingService {
             .build();
         bookingRepository.save(booking);
         passengerService.updateSeatAssignment(passengerList);
+        String customerId = booking.getUserId().toString(); 
+        Long amount = (long) Math.round(booking.getTotalPrice());
+        Map<String, Object> billPayload = Map.of(
+            "customerId", customerId,
+            "serviceName", "Flight", 
+            "serviceReferenceId", booking.getId().toString(),
+            "description", "Flight Booking " + booking.getTicketNumber() + " from " + flight.getOriginAirportCode() + " to " + flight.getDestinationAirportCode(),
+            "amount", amount
+        );
+        BillResponseDTO billResponse = externalApiService.createBill(billPayload);
+        if (billResponse == null) {
+            System.err.println("CRITICAL: Failed to create bill for booking: " + booking.getId());
+        }
         return convertToResponse(booking);
     }
 
