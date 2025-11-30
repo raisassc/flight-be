@@ -184,7 +184,7 @@ public class BookingController {
     }
 
     
-    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'FLIGHT_AIRLINE')")
+    @PreAuthorize("hasAnyAuthority('SUPERADMIN', 'FLIGHT_AIRLINE', 'CUSTOMER')")
     @PutMapping("/bookings/{id}/update-status")
     public ResponseEntity<BaseResponse<String>> updateBookingStatus(@PathVariable("id") UUID id) {
         var baseResponse = new BaseResponse<String>();
