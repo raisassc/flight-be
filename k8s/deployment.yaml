@@ -67,3 +67,8 @@ spec:
                 secretKeyRef:
                   name: flight-secret
                   key: EXTERNAL_ACCOMMODATION_API_KEY
+            - name: EXTERNAL_BILLING_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: flight-secret
+                  key: EXTERNAL_BILLING_API_KEY
